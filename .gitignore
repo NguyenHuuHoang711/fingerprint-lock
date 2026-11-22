@@ -1,0 +1,8 @@
+# bi mat - KHONG dua len git
+host/config.json
+host/events.jsonl
+host/*.tmp
+**/secrets.h
+__pycache__/
+*.pyc
+.DS_Store

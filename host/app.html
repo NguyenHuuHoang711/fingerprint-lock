@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<title>Khóa vân tay</title>
+<style>
+:root{
+  --bg:#0b0e14; --bg2:#121722; --card:rgba(255,255,255,.055); --card-b:rgba(255,255,255,.09);
+  --txt:#eef1f6; --mut:#8e98ab; --acc:#4c8dff; --ok:#2ecc71; --bad:#ff5d5d; --warn:#ffb020;
+  --glow:rgba(76,141,255,.35); --r:20px;
+}
+@media (prefers-color-scheme: light){
+  :root{--bg:#eef2f8; --bg2:#ffffff; --card:rgba(255,255,255,.85); --card-b:rgba(20,30,60,.08);
+        --txt:#101828; --mut:#667085; --glow:rgba(76,141,255,.25)}
+  body{background:radial-gradient(1200px 600px at 50% -10%,#dbe7ff 0,transparent 60%),var(--bg)!important}
+  nav{background:rgba(255,255,255,.9)!important}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{
+  min-height:100vh; color:var(--txt);
+  font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(1000px 520px at 50% -10%,#1b2a55 0,transparent 60%),var(--bg);
+  padding:env(safe-area-inset-top) 0 calc(86px + env(safe-area-inset-bottom));
+}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 6px;max-width:560px;margin:auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.brand i{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#4c8dff,#7a5cff)}
+.brand svg{width:20px;height:20px;stroke:#fff}
+.pills{display:flex;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:6px 11px;border-radius:99px;background:var(--card);border:1px solid var(--card-b);color:var(--mut)}
+.dot{width:8px;height:8px;border-radius:50%;background:#667;flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(46,204,113,.18)}
+.dot.off{background:var(--bad);box-shadow:0 0 0 4px rgba(255,93,93,.16)}
+main{max-width:560px;margin:auto;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--card-b);border-radius:var(--r);padding:16px;margin:14px 0;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.sub{color:var(--mut);font-size:13px}
+h2{font-size:15px;margin:0 0 10px;font-weight:650;color:var(--mut);letter-spacing:.2px}
+.hide{display:none!important}
+
+/* ---- hero ---- */
+.hero{text-align:center;padding:26px 16px 22px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-40% -20% auto -20%;height:80%;background:radial-gradient(closest-side,var(--halo,rgba(76,141,255,.20)),transparent);transition:background .6s}
+.hero.open{--halo:rgba(46,204,113,.28)}
+.lock{width:112px;height:128px;margin:0 auto 6px;display:block;position:relative;color:var(--mut);transition:color .5s}
+.hero.open .lock{color:var(--ok);animation:pop .5s}
+.shackle{transform-origin:38px 62px;transition:transform .55s cubic-bezier(.3,1.4,.5,1)}
+.hero.open .shackle{transform:translateY(-12px) rotate(-32deg)}
+@keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+.state{font-size:30px;font-weight:800;letter-spacing:.3px;margin:2px 0}
+.hero.open .state{color:var(--ok)}
+.last{min-height:20px}
+
+/* ---- nut giu de mo ---- */
+.hold{
+  --p:0; position:relative;display:flex;align-items:center;justify-content:center;gap:10px;
+  width:100%;margin-top:18px;padding:19px 16px;border:0;border-radius:18px;color:#fff;font-size:18px;font-weight:700;
+  background:linear-gradient(135deg,#2f7bff,#6b5cff);box-shadow:0 10px 28px var(--glow);
+  user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden;transition:transform .15s,filter .2s;
+}
+.hold::after{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(var(--p)*100%);background:rgba(255,255,255,.28);pointer-events:none}
+.hold:active,.hold.holding{transform:scale(.985)}
+.hold:disabled{background:#394152;box-shadow:none;color:#9aa3b5;filter:none}
+.hold small{display:block;font-size:12px;font-weight:500;opacity:.85}
+.hold svg{width:22px;height:22px;stroke:#fff;flex:none}
+
+/* ---- thiet bi ---- */
+.dev{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--card-b)}
+.dev:last-child{border:0;padding-bottom:0}.dev:first-of-type{padding-top:0}
+.dev .ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:rgba(76,141,255,.14);flex:none}
+.dev .ic svg{width:22px;height:22px;stroke:var(--acc)}
+.dev b{display:block;font-size:15px}.dev .r{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+
+/* ---- thong ke ---- */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{border-radius:16px;padding:13px 8px;text-align:center;background:rgba(255,255,255,.04);border:1px solid var(--card-b)}
+.stat b{display:block;font-size:28px;line-height:1.1}.stat span{font-size:12px;color:var(--mut)}
+.stat.o b{color:var(--ok)}.stat.f b{color:var(--bad)}.stat.w b{color:var(--warn)}
+
+/* ---- dong thoi gian ---- */
+.day{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px;margin:14px 0 6px}
+.day:first-child{margin-top:0}
+.ev{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--card-b)}
+.ev:last-child{border:0}
+.ev .b{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.07)}
+.ev .b svg{width:18px;height:18px;stroke:currentColor}
+.ev.open .b{background:rgba(46,204,113,.16);color:var(--ok)}
+.ev.fail .b{background:rgba(255,93,93,.16);color:var(--bad)}
+.ev.warn .b{background:rgba(255,176,32,.16);color:var(--warn)}
+.ev.info .b{color:var(--mut)}
+.ev .tx{flex:1;font-size:14.5px;min-width:0;overflow-wrap:anywhere}
+.ev .tm{font-size:12px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums;padding-top:2px}
+.empty{padding:18px 0;text-align:center;color:var(--mut);font-size:14px}
+
+/* ---- loc, input, nut ---- */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
+.chip{padding:8px 15px;border-radius:99px;border:1px solid var(--card-b);background:var(--card);color:var(--mut);font-size:14px}
+.chip.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+input{width:100%;padding:14px 15px;font-size:16px;border-radius:14px;border:1px solid var(--card-b);background:rgba(0,0,0,.18);color:var(--txt);outline:none}
+input:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--glow)}
+@media (prefers-color-scheme: light){input{background:#fff}}
+.btn{border:0;border-radius:14px;padding:13px 18px;font-size:15px;font-weight:650;color:#fff;background:var(--acc)}
+.btn.ghost{background:rgba(255,255,255,.08);color:var(--txt)}
+.btn.full{width:100%}
+.ids{display:flex;flex-wrap:wrap;gap:8px}
+.id{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--card-b);background:rgba(255,255,255,.05);border-radius:99px;padding:7px 8px 7px 14px;font-weight:600}
+.id button{border:0;background:rgba(255,255,255,.1);color:var(--txt);border-radius:50%;width:26px;height:26px;font-size:16px;line-height:1}
+.row{display:flex;gap:8px;margin-top:12px}
+
+/* ---- dang nhap ---- */
+.login{text-align:center;padding:30px 20px;margin-top:6vh}
+.login .lk{width:70px;height:80px;margin:0 auto 10px;color:var(--acc)}
+.login h1{font-size:22px;margin:4px 0 4px}
+.login .f{position:relative;margin:18px 0 12px}
+.login .f button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mut);padding:8px;font-size:13px}
+
+/* ---- thanh duoi, thong bao ---- */
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+    background:rgba(14,18,28,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--card-b)}
+nav button{flex:1;max-width:180px;border:0;background:none;color:var(--mut);padding:8px 0 6px;font-size:12px;border-radius:14px;transition:.2s}
+nav button svg{width:23px;height:23px;display:block;margin:0 auto 3px;stroke:currentColor}
+nav button.sel{color:var(--acc);background:rgba(76,141,255,.12)}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:#1d2433;color:#fff;border:1px solid rgba(255,255,255,.12);padding:12px 18px;border-radius:14px;font-size:14px;transition:.3s;max-width:88vw;z-index:9;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.err{background:#5a1f26}
+.note{font-size:13px;color:var(--mut);line-height:1.5}
+.badge{font-size:11px;padding:3px 8px;border-radius:99px;background:rgba(255,176,32,.16);color:var(--warn);font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></i>Khóa vân tay</div>
+  <div class="pills"><span class="badge hide" id="remote">TỪ XA · HTTPS</span><span class="pill"><span class="dot" id="cdot"></span><span id="conn">…</span></span></div>
+</header>
+
+<main>
+
+  <!-- Đăng nhập -->
+  <section id="login" class="card login hide">
+    <svg class="lk" viewBox="0 0 120 140" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"><path d="M38 62V44a22 22 0 0 1 44 0v18"/><rect x="24" y="60" width="72" height="62" rx="14" fill="currentColor" fill-opacity=".15"/><circle cx="60" cy="88" r="6" fill="currentColor"/></svg>
+    <h1>Nhập mã PIN</h1>
+    <div class="sub">Mã được đặt trong <b>config.json</b> của host</div>
+    <div class="f"><input id="pin" type="password" autocomplete="current-password" placeholder="Mã PIN" aria-label="Mã PIN"><button id="eye" type="button">Hiện</button></div>
+    <button class="btn full" id="pinBtn">Đăng nhập</button>
+    <div class="note" id="loginMsg" style="margin-top:12px"></div>
+  </section>
+
+  <!-- Điều khiển -->
+  <section id="p-home" class="hide">
+    <div class="card hero" id="hero">
+      <svg class="lock" viewBox="0 0 120 140" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" aria-hidden="true">
+        <path class="shackle" d="M38 62V44a22 22 0 0 1 44 0v18"/>
+        <rect x="24" y="60" width="72" height="62" rx="14" fill="currentColor" fill-opacity=".16"/>
+        <circle cx="60" cy="86" r="6.5" fill="currentColor" stroke="none"/><path d="M60 90v14" stroke-width="7"/>
+      </svg>
+      <div class="state" id="state">Đang khóa</div>
+      <div class="sub last" id="last">Chưa có lần mở nào</div>
+      <button class="hold" id="hold" aria-label="Giữ để mở khóa">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c0 3-1 5-2.5 7M8.5 7.5A5 5 0 0 1 17 11c0 1.5-.2 3-.7 4.4M5 11a7 7 0 0 1 1-3.6M12 14.5c0 1.3-.3 2.6-.8 3.8"/></svg>
+        <span id="holdTx">Giữ để mở khóa<small>giữ ngón tay khoảng 1 giây</small></span>
+      </button>
+    </div>
+
+    <div class="card">
+      <h2>Thiết bị</h2>
+      <div class="dev"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c0 3-1 5-2.5 7M8.5 7.5A5 5 0 0 1 17 11c0 1.5-.2 3-.7 4.4M5 11a7 7 0 0 1 1-3.6"/></svg></div>
+        <div><b>Nút quét vân tay</b><span class="sub" id="tA">–</span></div><div class="r"><span class="dot" id="dA"></span></div></div>
+      <div class="dev"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+        <div><b>Nút khóa (relay)</b><span class="sub" id="tB">–</span></div><div class="r"><span class="dot" id="dB"></span></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Hôm nay</h2>
+      <div class="stats">
+        <div class="stat o"><b id="cOpen">0</b><span>Lần mở</span></div>
+        <div class="stat f"><b id="cFail">0</b><span>Vân tay sai</span></div>
+        <div class="stat w"><b id="cWarn">0</b><span>Cảnh báo</span></div>
+      </div>
+    </div>
+
+    <div class="card"><h2>Gần đây</h2><div id="recent"></div></div>
+  </section>
+
+  <!-- Lịch sử -->
+  <section id="p-hist" class="hide">
+    <div class="chips" id="chips">
+      <button class="chip sel" data-k="all">Tất cả</button>
+      <button class="chip" data-k="open">Mở cửa</button>
+      <button class="chip" data-k="fail">Sai</button>
+      <button class="chip" data-k="warn">Cảnh báo</button>
+    </div>
+    <div class="card"><div id="hist"></div></div>
+  </section>
+
+  <!-- Vân tay -->
+  <section id="p-fp" class="hide">
+    <div class="card">
+      <h2>ID vân tay được phép mở khóa</h2>
+      <div class="note" style="margin-bottom:12px">Vân tay có ID ngoài danh sách vẫn được cảm biến nhận, nhưng khóa sẽ không mở.</div>
+      <div class="ids" id="ids"></div>
+      <div id="adminBox">
+        <div class="row"><input id="newId" inputmode="numeric" placeholder="Thêm ID (1–127)" aria-label="ID mới"><button class="btn" id="addId">Thêm</button></div>
+      </div>
+      <div class="note hide" id="adminOff" style="margin-top:12px">🔒 Đang truy cập từ xa: chỉ đổi được danh sách này khi bạn kết nối trong mạng nội bộ.</div>
+    </div>
+    <div class="card note">Đăng ký vân tay mới làm trên board: gõ <b>e&lt;số&gt;</b> (ví dụ <b>e4</b>) trong Serial Monitor, sau đó thêm ID đó vào danh sách ở trên.</div>
+    <div class="card"><button class="btn ghost full" id="logout">Đăng xuất</button></div>
+  </section>
+
+</main>
+
+<nav id="nav" class="hide">
+  <button data-p="home" class="sel"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Điều khiển</button>
+  <button data-p="hist"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Lịch sử</button>
+  <button data-p="fp"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c0 3-1 5-2.5 7M8.5 7.5A5 5 0 0 1 17 11c0 1.5-.2 3-.7 4.4M5 11a7 7 0 0 1 1-3.6"/></svg>Vân tay</button>
+</nav>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let pin = localStorage.getItem('pin') || '';
+let page = 'home', filter = 'all', allowed = [], canOpen = true, canAdmin = true, fast = 0;
+
+/* ---------- tien ich ---------- */
+const hdr = () => ({'X-Pin': pin});
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+const hm  = ts => new Date(ts*1000).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+const hms = ts => new Date(ts*1000).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function dayLabel(ts){
+  const d = new Date(ts*1000), t = new Date(); t.setHours(0,0,0,0);
+  const diff = Math.round((t - new Date(d).setHours(0,0,0,0)) / 86400000);
+  if (diff === 0) return 'Hôm nay'; if (diff === 1) return 'Hôm qua';
+  return d.toLocaleDateString('vi-VN',{weekday:'long',day:'2-digit',month:'2-digit'});
+}
+let toastT;
+function toast(msg, err){ const t=$('toast'); t.textContent=msg; t.className='show'+(err?' err':''); clearTimeout(toastT); toastT=setTimeout(()=>t.className='',2600); }
+const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
+
+/* dich nhat ky cua host sang tieng Viet co dau */
+const MAP = [
+  [/^Van tay sai/i,                           ()=>'Vân tay không khớp'],
+  [/^Van tay ID (\d+) khong nam trong/i,       m=>`Vân tay ID ${m[1]} không được phép`],
+  [/^Lenh mo cua #\d+ \(van tay ID (\d+), tin cay (\d+)\)/i, m=>`Mở cửa bằng vân tay ID ${m[1]} (tin cậy ${m[2]})`],
+  [/^Lenh mo cua #\d+ \(tu xa/i,               ()=>'Mở cửa từ xa qua app'],
+  [/^Lenh mo cua #\d+ \(app/i,                 ()=>'Mở cửa từ app (mạng nội bộ)'],
+  [/^Lenh mo cua #\d+ \(web/i,                 ()=>'Mở cửa từ app'],
+  [/^Khoa da mo/i,                             ()=>'Khóa đã mở'],
+  [/sai chu ky/i,                              ()=>'Cảnh báo: tin nhắn sai chữ ký (có thể bị giả mạo)'],
+  [/nhap sai PIN|sai PIN nhieu/i,              m=>'Cảnh báo: nhập sai PIN nhiều lần'],
+  [/Bo dem thiet bi lech/i,                    ()=>'Thiết bị tự đồng bộ lại bộ đếm'],
+  [/^Danh sach ID cho phep: (.*)/i,            m=>`Danh sách ID được phép: ${m[1]}`],
+  [/^Host chay/i,                              ()=>'Host khởi động'],
+];
+function vi(t){ for (const [re,f] of MAP){ const m=t.match(re); if(m) return f(m); } return t; }
+
+const ICON = {
+  open: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',
+  fail: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.1"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg>',
+};
+function timeline(list){
+  if (!list.length) return '<div class="empty">Chưa có sự kiện nào</div>';
+  let out = '', last = '';
+  for (const e of list){
+    const d = dayLabel(e.ts);
+    if (d !== last){ out += `<div class="day">${esc(d)}</div>`; last = d; }
+    const k = ICON[e.kind] ? e.kind : 'info';
+    out += `<div class="ev ${k}"><div class="b">${ICON[k]}</div><div class="tx">${esc(vi(e.text))}</div><div class="tm">${hm(e.ts)}</div></div>`;
+  }
+  return out;
+}
+
+/* ---------- goi API ---------- */
+async function api(path, opt = {}){
+  const r = await fetch(path, {...opt, headers: {...hdr(), ...(opt.headers||{})}});
+  if (r.status === 401){ showLogin(pin ? 'Sai mã PIN' : ''); throw new Error('pin'); }
+  if (r.status === 429){ toast('Bạn nhập sai quá nhiều lần, thử lại sau ít phút', true); throw new Error('locked'); }
+  return r;
+}
+
+/* ---------- man hinh ---------- */
+function showLogin(m){
+  ['p-home','p-hist','p-fp'].forEach(i => $(i).classList.add('hide'));
+  $('nav').classList.add('hide'); $('login').classList.remove('hide');
+  $('loginMsg').textContent = m || '';
+  pin = ''; localStorage.removeItem('pin');
+}
+function showApp(){ $('login').classList.add('hide'); $('nav').classList.remove('hide'); go(page); }
+function go(p){
+  page = p;
+  ['home','hist','fp'].forEach(x => $('p-'+x).classList.toggle('hide', x !== p));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('sel', b.dataset.p === p));
+  window.scrollTo({top:0});
+  refresh();
+}
+
+function ago(s){ if (s == null) return 'chưa kết nối'; if (s < 15) return 'đang online'; return s < 120 ? Math.round(s)+' giây trước' : Math.round(s/60)+' phút trước'; }
+function setDev(d, t, s){ $(d).className = 'dot ' + (s != null && s < 15 ? 'on' : 'off'); $(t).textContent = ago(s); }
+
+async function refresh(){
+  if (!pin) return;
+  try{
+    if (page === 'hist'){
+      const d = await (await api('/api/history?n=300')).json();
+      $('hist').innerHTML = timeline(d.events.filter(e => filter==='all' || e.kind===filter).slice().reverse());
+      setConn(true); return;
+    }
+    const d = await (await api('/api/status')).json();
+    setConn(true);
+    allowed = d.allowed; canOpen = d.can_open; canAdmin = d.can_admin;
+    $('remote').classList.toggle('hide', !d.remote);
+
+    const open = d.door === 'open';
+    $('hero').classList.toggle('open', open);
+    $('state').textContent = open ? 'Đang mở' : 'Đang khóa';
+    $('last').textContent = d.last_open_ts ? `Mở lần cuối ${dayLabel(d.last_open_ts).toLowerCase()} lúc ${hms(d.last_open_ts)}` : 'Chưa có lần mở nào';
+
+    const offline = d.lock_ago == null || d.lock_ago > 15;
+    const btn = $('hold');
+    btn.disabled = offline || !canOpen;
+    $('holdTx').innerHTML = !canOpen ? 'Mở khóa từ xa đang tắt' : (offline ? 'Nút khóa đang offline' : 'Giữ để mở khóa<small>giữ khoảng 1 giây</small>');
+
+    setDev('dA','tA',d.reader_ago); setDev('dB','tB',d.lock_ago);
+    $('cOpen').textContent = d.today.open; $('cFail').textContent = d.today.fail; $('cWarn').textContent = d.today.warn;
+    $('recent').innerHTML = timeline(d.events.slice(-6).reverse());
+
+    $('ids').innerHTML = allowed.map(i => `<span class="id">ID ${i}<button data-id="${i}" aria-label="Xóa ID ${i}"${canAdmin?'':' disabled'}>×</button></span>`).join('');
+    $('adminBox').classList.toggle('hide', !canAdmin); $('adminOff').classList.toggle('hide', canAdmin);
+  }catch(e){
+    if (!['pin','locked'].includes(e.message)) setConn(false);
+  }
+}
+function setConn(ok){ $('cdot').className = 'dot ' + (ok?'on':'off'); $('conn').textContent = ok ? 'online' : 'mất kết nối'; }
+
+/* ---------- nut giu de mo ---------- */
+const HOLD_MS = 900; let hRaf = 0, hStart = 0, hBusy = false;
+const hb = $('hold');
+function hTick(){
+  const p = Math.min(1, (performance.now() - hStart) / HOLD_MS);
+  hb.style.setProperty('--p', p);
+  if (p >= 1){ hCancel(); doOpen(); return; }
+  hRaf = requestAnimationFrame(hTick);
+}
+function hDown(e){ if (hb.disabled || hBusy) return; e.preventDefault(); hStart = performance.now(); hb.classList.add('holding'); buzz(15); hRaf = requestAnimationFrame(hTick); }
+function hCancel(){ cancelAnimationFrame(hRaf); hb.classList.remove('holding'); hb.style.setProperty('--p', 0); }
+hb.addEventListener('pointerdown', hDown);
+['pointerup','pointerleave','pointercancel'].forEach(t => hb.addEventListener(t, hCancel));
+hb.addEventListener('keydown', e => { if ((e.key===' '||e.key==='Enter') && !e.repeat) hDown(e); });
+hb.addEventListener('keyup', hCancel);
+hb.addEventListener('contextmenu', e => e.preventDefault());
+
+async function doOpen(){
+  hBusy = true;
+  try{
+    const r = await api('/api/open', {method:'POST'});
+    if (r.ok){ buzz([30,40,60]); toast('Đã gửi lệnh mở khóa'); fast = Date.now() + 6000; setTimeout(refresh, 500); }
+    else toast(r.status === 403 ? 'Mở khóa từ xa đang tắt' : 'Không gửi được lệnh', true);
+  }catch(e){}
+  setTimeout(() => { hBusy = false; }, 1500);
+}
+
+/* ---------- su kien giao dien ---------- */
+$('pinBtn').onclick = () => { pin = $('pin').value.trim(); if(!pin) return; localStorage.setItem('pin', pin); $('pin').value=''; showApp(); };
+$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('pinBtn').click(); });
+$('eye').onclick = () => { const p=$('pin'); const show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('eye').textContent = show ? 'Ẩn' : 'Hiện'; };
+$('logout').onclick = () => { showLogin(''); };
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
+document.querySelectorAll('#chips .chip').forEach(c => c.onclick = () => {
+  filter = c.dataset.k;
+  document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('sel', x === c));
+  refresh();
+});
+
+async function saveIds(ids){
+  try{
+    const r = await api('/api/allowed', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'ids='+ids.join(',')});
+    if (!r.ok){ toast(await r.text(), true); return; }
+    toast('Đã lưu danh sách'); refresh();
+  }catch(e){}
+}
+$('addId').onclick = () => {
+  const n = parseInt($('newId').value, 10);
+  if (!(n >= 1 && n <= 127)) return toast('ID phải từ 1 đến 127', true);
+  $('newId').value = '';
+  if (!allowed.includes(n)) saveIds([...allowed, n]);
+};
+$('ids').onclick = e => {
+  const id = e.target.dataset && e.target.dataset.id; if (!id) return;
+  const rest = allowed.filter(x => String(x) !== id);
+  if (!rest.length) return toast('Phải giữ ít nhất 1 ID', true);
+  if (confirm('Xóa ID ' + id + ' khỏi danh sách được phép?')) saveIds(rest);
+};
+
+/* ---------- khoi dong ---------- */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(()=>{});
+if (pin) showApp(); else showLogin('');
+(function loop(){ setTimeout(() => { if (pin && !document.hidden) refresh(); loop(); }, Date.now() < fast ? 700 : 2000); })();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

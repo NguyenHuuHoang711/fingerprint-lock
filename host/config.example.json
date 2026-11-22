@@ -1,0 +1,9 @@
+{
+  "port": 8088,
+  "reader_key": "DOI-BANG-python-tools-setup.py",
+  "lock_key": "DOI-BANG-python-tools-setup.py",
+  "web_pin": "DOI-BANG-python-tools-setup.py",
+  "allowed_ids": [3],
+  "allow_open_via_tunnel": true,
+  "allow_admin_via_tunnel": false
+}
