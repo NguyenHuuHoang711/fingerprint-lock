@@ -227,6 +227,26 @@ nav button .nb{position:absolute;top:3px;right:calc(50% - 20px);width:9px;height
 .siren.on .sic{background:rgba(255,84,104,.18);color:var(--bad);animation:shake .5s infinite}
 .siren.on b{color:var(--bad)}
 @keyframes shake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.urow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.urow:last-child{border:0}.urow .mt{flex:1;min-width:0}.urow b{display:block;font-size:14.5px}
+.urow .acts2{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:750;font-size:15px;background:rgba(76,141,255,.16);color:var(--acc);flex:none}
+.av.fp{border-radius:13px;font-size:13px}
+.mini{padding:7px 11px!important;font-size:13px!important;border-radius:11px!important}
+.r-admin{background:rgba(107,92,255,.2);color:#a497ff}.r-member{background:rgba(76,141,255,.15);color:var(--acc)}.r-guest{background:rgba(255,176,32,.16);color:var(--warn)}
+.r-off{background:rgba(255,84,104,.14);color:var(--bad)}
+.fgrid{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin-bottom:12px}.fgrid .wide{grid-column:1/-1}
+.lb{font-size:12px;color:var(--mut);display:block;margin:0 0 4px 4px;text-align:left}
+.job{border:1px solid var(--line);border-radius:16px;padding:14px;margin:4px 0 12px;background:var(--card2)}
+.job.bad{border-color:rgba(255,84,104,.5)}.job.good{border-color:rgba(46,204,113,.5)}
+.steps{display:flex;gap:6px;margin:10px 0 8px}.steps i{flex:1;height:6px;border-radius:9px;background:var(--line)}
+.steps i.on{background:var(--acc);animation:pulse 1s infinite alternate}.steps i.ok{background:var(--ok)}.steps i.bad{background:var(--bad)}
+@keyframes pulse{from{opacity:.45}to{opacity:1}}
+.slbl{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+details summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:10px 0 2px}
+.stack{display:grid;gap:10px;margin:20px 0 12px;text-align:left}
+.login .stack .f{margin:0}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:6px 0;border-bottom:1px dashed var(--line)}.kv:last-child{border:0}.kv span:first-child{color:var(--mut)}
 .b-on{background:rgba(46,204,113,.15);color:var(--ok)}.b-off{background:rgba(127,127,127,.15);color:var(--mut)}
 .banner{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:rgba(255,84,104,.14);border:1px solid rgba(255,84,104,.4);color:var(--txt);font-size:14px;margin:12px 0 0}
 .banner svg{color:var(--bad)}
@@ -251,8 +271,19 @@ nav button .nb{position:absolute;top:3px;right:calc(50% - 20px);width:9px;height
     <div class="lg"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 13c-1.2 1.6-2 2.8-2 3.8a2 2 0 0 0 4 0c0-1-.8-2.2-2-3.8z"/></svg></div>
     <h1>Nhà An Toàn</h1>
     <div class="sub">Cửa vân tay và giám sát nước trong một app</div>
-    <div class="f"><input id="pin" type="password" autocomplete="current-password" placeholder="Mã PIN" aria-label="Mã PIN"><button id="eye" type="button">Hiện</button></div>
-    <button class="btn full" id="pinBtn">Đăng nhập</button>
+    <form id="loginForm" autocomplete="on">
+      <div class="stack">
+        <div id="setupBox" class="hide" style="display:grid;gap:10px">
+          <div class="note" style="text-align:center">Lần đầu dùng: tạo tài khoản <b>quản trị</b>. Mã cài đặt là mã PIN cũ của hub (chỉ làm được trong mạng nhà).</div>
+          <input id="suCode" type="password" autocomplete="off" placeholder="Mã cài đặt (PIN cũ)" aria-label="Mã cài đặt">
+          <input id="suName" autocomplete="name" placeholder="Tên hiển thị (vd: Bố)" aria-label="Tên hiển thị" maxlength="40">
+        </div>
+        <input id="lgUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Tên đăng nhập" aria-label="Tên đăng nhập">
+        <div class="f"><input id="lgPass" type="password" autocomplete="current-password" placeholder="Mật khẩu" aria-label="Mật khẩu"><button id="eye" type="button">Hiện</button></div>
+        <input id="lgPass2" class="hide" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu">
+      </div>
+      <button class="btn full" id="loginBtn" type="submit">Đăng nhập</button>
+    </form>
     <div class="note" id="loginMsg" style="margin-top:12px"></div>
     <div class="feat"><span><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Cửa</span><span><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 3c-3 4.2-5 7.2-5 10a5 5 0 0 0 10 0c0-2.8-2-5.8-5-10z"/></svg>Nước</span><span><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Lịch sử</span></div>
   </section>
@@ -333,15 +364,13 @@ nav button .nb{position:absolute;top:3px;right:calc(50% - 20px);width:9px;height
             <div><b>Bộ khóa (relay)</b><span class="sub" id="tB">–</span></div><div class="r"><span class="dot" id="dB"></span></div></div>
         </div>
         <div class="card">
-          <h2>Vân tay được phép mở</h2>
-          <div class="ids" id="ids"></div>
-          <div id="adminBox"><div class="row"><input id="newId" inputmode="numeric" placeholder="Thêm ID (1–127)" aria-label="ID mới"><button class="btn" id="addId">Thêm</button></div></div>
-          <div class="note hide" id="adminOff" style="margin-top:12px">Đang truy cập từ xa: chỉ đổi được danh sách này trong mạng nội bộ.</div>
-          <div class="note" style="margin-top:12px">Đăng ký vân tay mới trên board: gõ <b>e&lt;số&gt;</b> (ví dụ <b>e4</b>) trong Serial Monitor, rồi thêm ID vào đây.</div>
+          <h2>Vân tay của bạn<span class="sp"></span><button class="link hide" id="toAdmin" data-go="admin">Quản lý vân tay</button></h2>
+          <div id="myF"></div>
+          <div class="note" id="myFNote" style="margin-top:10px"></div>
         </div>
       </div>
     </div>
-    <div class="card section"><h2>Lịch sử cửa</h2><div id="doorEv"></div></div>
+    <div class="card section" id="doorEvCard"><h2>Lịch sử cửa</h2><div id="doorEv"></div></div>
   </section>
 
   <!-- NƯỚC -->
@@ -402,6 +431,52 @@ nav button .nb{position:absolute;top:3px;right:calc(50% - 20px);width:9px;height
     </div>
     <div class="card"><div id="hist"></div></div>
   </section>
+
+  <!-- QUẢN TRỊ -->
+  <section id="p-admin" class="hide">
+    <div class="banner hide section" id="admRemote" style="background:rgba(255,176,32,.14);color:var(--warn)"><svg class="i" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.1"/></svg><span>Đang truy cập từ xa: chỉ xem. Muốn thay đổi, hãy mở app trong mạng nhà.</span></div>
+    <div class="grid g2e section">
+      <div class="grid" style="gap:14px;align-content:start">
+        <div class="card">
+          <h2>Vân tay<span class="sp"></span><span class="badge b-off" id="fCount">–</span></h2>
+          <div id="enrollBox">
+            <div class="fgrid">
+              <div><label class="lb" for="fUser">Của ai</label><select id="fUser"></select></div>
+              <div><label class="lb" for="fLabel">Ngón nào</label><input id="fLabel" maxlength="40" placeholder="vd: trỏ phải"></div>
+              <button class="btn wide" id="fEnroll"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 11c0 3-1 5-2.5 7M8.5 7.5A5 5 0 0 1 17 11c0 1.5-.2 3-.7 4.4M5 11a7 7 0 0 1 1-3.6M12 14.5c0 1.3-.3 2.6-.8 3.8"/></svg>Thêm vân tay mới</button>
+            </div>
+            <div class="job hide" id="job">
+              <div style="display:flex;align-items:center;gap:8px"><b id="jobTitle" style="flex:1"></b><button class="btn ghost mini" id="jobCancel">Hủy</button></div>
+              <div class="steps" id="jobSteps"></div>
+              <div class="slbl" id="jobLbl"><span>Board nhận</span><span>Đặt lần 1</span><span>Nhấc ra</span><span>Đặt lần 2</span></div>
+              <div class="sub" id="jobMsg" style="margin-top:8px;font-size:14px"></div>
+            </div>
+            <div class="note" id="enrollNote" style="margin-bottom:6px"></div>
+          </div>
+          <div id="fingers"></div>
+          <details id="assignBox"><summary>Gán ID đã đăng ký sẵn trên cảm biến (cách cũ qua Serial)</summary>
+            <div class="row"><input id="aId" inputmode="numeric" placeholder="ID 1–127" style="max-width:110px"><select id="aUser"></select><button class="btn ghost" id="aGo">Gán</button></div>
+          </details>
+        </div>
+        <div class="card"><h2>Thiết bị</h2><div id="devices"></div></div>
+      </div>
+      <div class="card" style="align-self:start">
+        <h2>Người dùng<span class="sp"></span><button class="btn mini" id="uAddBtn">+ Thêm</button></h2>
+        <div id="uForm" class="hide">
+          <div class="fgrid">
+            <div><label class="lb" for="uName">Tên hiển thị</label><input id="uName" maxlength="40" placeholder="vd: Mẹ"></div>
+            <div><label class="lb" for="uUser">Tên đăng nhập</label><input id="uUser" autocapitalize="none" spellcheck="false" placeholder="vd: me" autocomplete="off"></div>
+            <div><label class="lb" for="uRole">Vai trò</label><select id="uRole"><option value="member">Thành viên</option><option value="guest">Khách (chỉ mở cửa)</option><option value="admin">Quản trị</option></select></div>
+            <div><label class="lb" for="uPass">Mật khẩu (≥ 8 ký tự)</label><input id="uPass" type="password" autocomplete="new-password"></div>
+            <div class="wide hide" id="uUntilBox"><label class="lb" for="uUntil">Khách dùng được tới</label><input id="uUntil" type="datetime-local"></div>
+            <button class="btn" id="uSave">Tạo tài khoản</button><button class="btn ghost" id="uCancel" type="button">Hủy</button>
+          </div>
+        </div>
+        <div id="users"></div>
+        <div class="note" style="margin-top:10px"><b>Quản trị</b>: mọi thứ · <b>Thành viên</b>: xem và điều khiển cửa, van, còi · <b>Khách</b>: chỉ mở cửa, có thể đặt ngày hết hạn.</div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <nav id="nav" class="hide">
@@ -409,24 +484,37 @@ nav button .nb{position:absolute;top:3px;right:calc(50% - 20px);width:9px;height
   <button data-p="door"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Cửa</button>
   <button data-p="water"><svg class="i" viewBox="0 0 24 24"><path d="M12 3c-3 4.2-5 7.2-5 10a5 5 0 0 0 10 0c0-2.8-2-5.8-5-10z"/></svg>Nước<span class="nb hide" id="wDot"></span></button>
   <button data-p="hist"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Lịch sử</button>
+  <button data-p="admin" class="hide"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Quản trị</button>
 </nav>
 
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-label="Cài đặt">
   <div class="grab"></div>
   <h3>Cài đặt</h3>
+  <div class="set"><div class="av" id="meAv">?</div><div><b id="meName">–</b><span class="sub" id="meRole">–</span></div><button class="btn ghost mini" id="pwBtn">Đổi mật khẩu</button></div>
+  <div id="pwForm" class="hide" style="padding:12px 0;border-bottom:1px solid var(--line)">
+    <form id="pwF" style="display:grid;gap:8px">
+      <input id="pwOld" type="password" autocomplete="current-password" placeholder="Mật khẩu hiện tại">
+      <input id="pwNew" type="password" autocomplete="new-password" placeholder="Mật khẩu mới (≥ 8 ký tự)">
+      <input id="pwNew2" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới">
+      <button class="btn" type="submit">Lưu mật khẩu mới</button>
+    </form>
+  </div>
   <div class="set"><div><b>Thông báo trên máy</b><span class="sub">Báo khi có vân tay lạ, cảnh báo nước (lúc app đang mở)</span></div><button class="sw" id="swNotif" aria-label="Thông báo"></button></div>
   <div class="set"><div><b>Rung khi thao tác</b><span class="sub">Phản hồi khi giữ nút mở cửa</span></div><button class="sw" id="swVib" aria-label="Rung"></button></div>
   <div class="set"><div><b>Cài lên màn hình chính</b><span class="sub" id="installTx">Mở menu trình duyệt → "Thêm vào màn hình chính"</span></div><button class="btn ghost hide" id="installBtn">Cài</button></div>
   <div class="set"><div><b>Kết nối</b><span class="sub" id="connInfo">–</span></div></div>
+  <div style="padding:12px 0 0"><b style="font-size:14.5px">Máy đang đăng nhập</b><div id="sess"></div>
+    <button class="btn ghost full mini" id="sessAll" style="margin-top:8px">Đăng xuất mọi máy khác</button></div>
   <button class="btn ghost full" id="logout" style="margin-top:14px">Đăng xuất</button>
 </div>
 <div id="toast" role="status"></div>
 
 <script>
 const $ = id => document.getElementById(id);
-let pin = localStorage.getItem('pin') || '';
-let page = ['home','door','water','hist'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home', filter = 'all', allowed = [], canOpen = true, canAdmin = true, fast = 0;
+let ME = null, setupMode = false, A = null, lastJob = null;
+const PAGES = {guest:['door'], member:['home','door','water','hist'], admin:['home','door','water','hist','admin']};
+let page = location.hash.slice(1) || 'home', filter = 'all', canOpen = true, canAdmin = true, fast = 0;
 let S = null, W = null, H = [], lastSeen = +(localStorage.getItem('seen') || 0), hTimer = 0;
 const pref = k => localStorage.getItem(k) === '1';
 
@@ -501,25 +589,53 @@ const srcOf = e => e.src || 'lock';
 
 /* ---------- API ---------- */
 async function api(path, opt = {}){
-  const r = await fetch(path, {...opt, headers: {'X-Pin': pin, ...(opt.headers||{})}});
-  if (r.status === 401){ showLogin(pin ? 'Sai mã PIN' : ''); throw new Error('pin'); }
+  const r = await fetch(path, {...opt, credentials:'same-origin', headers: {'X-Nat':'1', ...(opt.headers||{})}});
+  if (r.status === 401 && ME){ ME = null; showLogin('Phiên đăng nhập đã hết, hãy đăng nhập lại'); throw new Error('auth'); }
   if (r.status === 429){ toast('Nhập sai quá nhiều lần, thử lại sau ít phút', true); throw new Error('locked'); }
   return r;
 }
 const post = (path, body) => api(path, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(body||{}).toString()});
+const postJ = (path, obj) => api(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(obj||{})});
+async function act(path, obj, ok){            // POST JSON, bao loi bang chu cua hub
+  try{ const r = await postJ(path, obj);
+    if (!r.ok){ toast(r.status === 403 ? await r.text() : (await r.text()) || 'Không thực hiện được', true); return null; }
+    if (ok) toast(ok); return await r.json().catch(() => ({}));
+  }catch(e){ return null; }
+}
+const ROLE_VI = {admin:'Quản trị', member:'Thành viên', guest:'Khách'};
 
 /* ---------- màn hình ---------- */
-function showLogin(m){
-  ['p-home','p-door','p-water','p-hist'].forEach(i => $(i).classList.add('hide'));
-  $('nav').classList.add('hide'); $('hdr').classList.add('hide'); $('login').classList.remove('hide');
-  $('loginMsg').textContent = m || ''; pin = ''; localStorage.removeItem('pin');
+async function showLogin(m){
+  ['p-home','p-door','p-water','p-hist','p-admin'].forEach(i => $(i).classList.add('hide'));
+  $('nav').classList.add('hide'); $('hdr').classList.add('hide'); $('login').classList.remove('hide'); sheet(false);
+  S = W = A = null; H = [];
+  $('loginMsg').textContent = m || '';
+  try{
+    const st = await (await fetch('/api/auth/state', {credentials:'same-origin'})).json();
+    if (st.user){ ME = st.user; return showApp(); }
+    setupMode = st.setup_needed;
+    if (setupMode && !st.setup_allowed) $('loginMsg').textContent = 'Hub chưa có tài khoản nào. Hãy mở app trong mạng nhà để tạo tài khoản quản trị đầu tiên.';
+  }catch(e){ $('loginMsg').textContent = 'Không kết nối được tới hub'; }
+  $('setupBox').classList.toggle('hide', !setupMode); $('lgPass2').classList.toggle('hide', !setupMode);
+  $('lgPass').autocomplete = setupMode ? 'new-password' : 'current-password';
+  $('loginBtn').textContent = setupMode ? 'Tạo tài khoản quản trị' : 'Đăng nhập';
+  (setupMode ? $('suCode') : $('lgUser')).focus();
 }
-function showApp(){ $('login').classList.add('hide'); $('nav').classList.remove('hide'); $('hdr').classList.remove('hide'); go(page); refreshAll(true); }
+function showApp(){
+  $('login').classList.add('hide'); $('nav').classList.remove('hide'); $('hdr').classList.remove('hide');
+  const ok = PAGES[ME.role] || PAGES.guest;
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('hide', !ok.includes(b.dataset.p)));
+  $('nav').classList.toggle('hide', ok.length < 2);
+  $('meAv').textContent = (ME.name || '?').trim().charAt(0).toUpperCase(); $('meName').textContent = ME.name;
+  $('meRole').textContent = ROLE_VI[ME.role] + ' · ' + ME.username + (ME.valid_until ? ' · hết hạn ' + new Date(ME.valid_until*1000).toLocaleString('vi-VN') : '');
+  go(ok.includes(page) ? page : ok[0]); refreshAll(true); if (ME.role !== 'guest') loadScenarios();
+}
 function go(p){
+  if (ME && !(PAGES[ME.role] || []).includes(p)) p = (PAGES[ME.role] || ['door'])[0];
   page = p; history.replaceState(null, '', '#' + p);
-  ['home','door','water','hist'].forEach(x => $('p-'+x).classList.toggle('hide', x !== p));
+  ['home','door','water','hist','admin'].forEach(x => $('p-'+x).classList.toggle('hide', x !== p));
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('sel', b.dataset.p === p));
-  window.scrollTo({top:0}); render();
+  window.scrollTo({top:0}); render(); if (p === 'admin') loadAdmin();
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
 
@@ -529,15 +645,21 @@ function setConn(ok){ $('cdot').className = 'dot ' + (ok?'on':'off'); $('conn').
 
 /* ---------- tải dữ liệu ---------- */
 async function refreshAll(withHist){
-  if (!pin) return;
+  if (!ME) return;
   try{
-    const [rs, rw] = await Promise.all([api('/api/lock/status'), api('/api/water')]);
-    S = await rs.json(); W = await rw.json(); setConn(true);
-    if (withHist || !H.length){ H = (await (await api('/api/history?n=500')).json()).events; }
-    else mergeEvents(S.events);
-    notifyNew();
+    if (ME.role === 'guest'){ S = await (await api('/api/lock/status')).json(); W = null; H = []; }
+    else {
+      const [rs, rw] = await Promise.all([api('/api/lock/status'), api('/api/water')]);
+      S = await rs.json(); W = await rw.json();
+      if (withHist || !H.length){ H = (await (await api('/api/history?n=500')).json()).events; }
+      else mergeEvents(S.events);
+      notifyNew();
+    }
+    setConn(true);
+    if (S.me) ME = S.me;
     render();
-  }catch(e){ if (!['pin','locked'].includes(e.message)) setConn(false); }
+    if (page === 'admin' && (withHist || jobActive())) loadAdmin();
+  }catch(e){ if (!['auth','locked'].includes(e.message)) setConn(false); }
 }
 function mergeEvents(evs){
   const lastTs = H.length ? H[H.length-1].ts : 0;
@@ -561,7 +683,7 @@ function notifyNew(){
 /* ---------- vẽ ---------- */
 function render(){
   if (!S) return;
-  canOpen = S.can_open; canAdmin = S.can_admin; allowed = S.allowed;
+  canOpen = S.can_open; canAdmin = S.can_admin;
   $('remote').classList.toggle('hide', !S.remote);
   const lockOn = online(S.lock_ago), doorOpen = S.door === 'open';
   const wl = W && W.online ? W.level : -1;
@@ -570,12 +692,13 @@ function render(){
   if (page === 'door') renderDoor(lockOn, doorOpen);
   if (page === 'water') renderWater();
   if (page === 'hist') renderHist();
+  if (page === 'admin') renderAdmin();
   $('connInfo').textContent = S.remote ? 'Từ xa qua HTTPS (cloudflared)' : 'Trong mạng nội bộ';
 }
 
 function renderHome(lockOn, doorOpen, wl){
   const h = new Date().getHours();
-  $('greet').textContent = h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+  $('greet').textContent = (h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối') + (ME ? ', ' + ME.name : '');
   $('today').textContent = new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
   // ô cửa
   $('tdState').textContent = doorOpen ? 'Đang mở' : 'Đang khóa';
@@ -637,8 +760,11 @@ function renderDoor(lockOn, doorOpen){
   $('holdTx').innerHTML = !canOpen ? 'Mở khóa từ xa đang tắt' : (!lockOn ? 'Bộ khóa đang offline' : 'Giữ để mở khóa<small>giữ khoảng 1 giây</small>');
   $('dA').className = 'dot' + (online(S.reader_ago) ? ' on' : '');  /* đầu đọc chỉ liên lạc khi có người quét → không báo đỏ */ $('tA').textContent = S.reader_ago == null ? 'chưa quét lần nào từ khi hub chạy' : 'quét lần cuối ' + ago(S.reader_ago).replace('đang online','vừa xong');
   $('dB').className = 'dot ' + (lockOn ? 'on' : 'off'); $('tB').textContent = ago(S.lock_ago);
-  $('ids').innerHTML = allowed.map(i => `<span class="id">ID ${i}<button data-id="${i}" aria-label="Xóa ID ${i}"${canAdmin?'':' disabled'}>×</button></span>`).join('');
-  $('adminBox').classList.toggle('hide', !canAdmin); $('adminOff').classList.toggle('hide', canAdmin);
+  const mf = S.my_fingers || [];
+  $('myF').innerHTML = mf.length ? '<div class="ids">' + mf.map(f => `<span class="id" style="padding-right:14px">ID ${f.fid}${f.label ? ' · ' + esc(f.label) : ''}</span>`).join('') + '</div>' : '<div class="empty" style="padding:8px 0">Bạn chưa có vân tay nào</div>';
+  $('myFNote').textContent = ME.role === 'admin' ? 'Thêm vân tay cho bất kỳ ai trong tab Quản trị.' : 'Nhờ quản trị viên thêm vân tay cho bạn trong app.';
+  $('toAdmin').classList.toggle('hide', ME.role !== 'admin');
+  $('doorEvCard').classList.toggle('hide', ME.role === 'guest');
   $('doorEv').innerHTML = timeline(H.filter(e => srcOf(e) === 'lock').slice(-12).reverse(), false);
 }
 
@@ -755,32 +881,150 @@ async function loadScenarios(){
   }catch(e){}
 }
 
-/* ---------- vân tay ---------- */
-async function saveIds(ids){
-  try{ const r = await post('/api/lock/allowed', {ids: ids.join(',')});
-    if (!r.ok){ toast(await r.text(), true); return; } toast('Đã lưu danh sách'); refreshAll(true); }catch(e){}
+/* ---------- quản trị ---------- */
+const jobActive = () => !!(A && A.job && (A.job.state === 'queued' || A.job.state === 'running'));
+async function loadAdmin(){
+  if (!ME || ME.role !== 'admin') return;
+  try{
+    const [u, f, d] = await Promise.all(['/api/admin/users','/api/admin/fingers','/api/admin/devices'].map(x => api(x).then(r => r.json())));
+    A = {users: u.users, ...f, dev: d};
+    const j = A.job;
+    if (j && lastJob && lastJob.id === j.id && lastJob.state !== j.state){
+      if (j.state === 'done'){ toast(j.type === 'enroll' ? `Đã thêm vân tay ID ${j.fid} cho ${j.user_name}` : `Đã xóa ID ${j.fid} khỏi cảm biến`); buzz([30,40,60]); }
+      else if (j.state === 'failed') toast(j.msg, true);
+    }
+    lastJob = j; if (jobActive()) fast = Date.now() + 3000;
+    renderAdmin();
+  }catch(e){}
 }
-$('addId').onclick = () => {
-  const n = parseInt($('newId').value, 10);
-  if (!(n >= 1 && n <= 127)) return toast('ID phải từ 1 đến 127', true);
-  $('newId').value = ''; if (!allowed.includes(n)) saveIds([...allowed, n]);
+const ENROLL_IDX = {queued:0, start:1, place1:1, lift:2, place2:3, done:4};
+function renderAdmin(){
+  if (!A) return;
+  $('admRemote').classList.toggle('hide', canAdmin);
+  ['uAddBtn','fEnroll','aGo'].forEach(i => { if (!canAdmin) $(i).disabled = true; });
+  // nguoi dung
+  $('users').innerHTML = A.users.map(u => {
+    const self = u.id === ME.id, st = u.disabled ? '<span class="badge r-off">ĐÃ KHÓA</span>' : (!u.active ? '<span class="badge r-off">HẾT HẠN</span>' : '');
+    const until = u.valid_until && u.active ? ' · tới ' + new Date(u.valid_until*1000).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+    const btns = self ? '<span class="sub">(bạn)</span>' : canAdmin ? `<button class="btn ghost mini" data-u="${u.id}" data-a="lock">${u.disabled ? 'Mở khóa' : 'Khóa'}</button><button class="btn ghost mini" data-u="${u.id}" data-a="pw">Mật khẩu</button><button class="btn ghost mini" data-u="${u.id}" data-a="del" aria-label="Xóa">×</button>` : '';
+    return `<div class="urow"><div class="av">${esc(u.name.trim().charAt(0).toUpperCase())}</div><div class="mt"><b>${esc(u.name)} <span class="badge r-${u.role}">${ROLE_VI[u.role].toUpperCase()}</span> ${st}</b><span class="sub">${esc(u.username)} · ${u.fingers} vân tay${until}</span></div><div class="acts2">${btns}</div></div>`;
+  }).join('');
+  // van tay
+  const opts = A.users.filter(u => u.active).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+  [$('fUser'), $('aUser')].forEach(s => { const v = s.value; if (s.dataset.o !== opts){ s.innerHTML = opts; s.dataset.o = opts; if (v) s.value = v; } });
+  $('fCount').textContent = A.fingers.length + ' / 127';
+  $('fingers').innerHTML = A.fingers.length ? A.fingers.map(f => `<div class="urow"><div class="av fp">${f.fid}</div><div class="mt"><b>${esc(f.name)}${f.active ? '' : ' <span class="badge r-off">KHÔNG MỞ ĐƯỢC</span>'}</b><span class="sub">${f.label ? esc(f.label) + ' · ' : ''}thêm ${new Date(f.created*1000).toLocaleDateString('vi-VN')}</span></div><div class="acts2">${canAdmin ? `<button class="btn ghost mini" data-f="${f.fid}" aria-label="Xóa vân tay ID ${f.fid}">Xóa</button>` : ''}</div></div>`).join('') : '<div class="empty">Chưa có vân tay nào được gán</div>';
+  const j = A.job, busy = jobActive();
+  $('fEnroll').disabled = !canAdmin || busy || !A.board_jobs || !A.users.some(u => u.active);
+  $('enrollNote').innerHTML = !A.board_jobs
+    ? 'Board cửa đang offline hoặc chạy firmware cũ, chưa thêm vân tay từ app được. Nạp firmware <b>combo-2.1</b>, hoặc dùng cách cũ (Serial Monitor gõ <b>e&lt;ID&gt;</b>) rồi gán ID ở cuối thẻ này.'
+    : busy ? 'Đến board cửa và làm theo màn hình LCD.' : `Sẽ lưu vào ô <b>ID ${A.next_free ?? '–'}</b> của cảm biến. Bấm nút, rồi đến board cửa: đặt ngón tay → nhấc ra → đặt lại cùng ngón đó.`;
+  const show = j && (busy || Date.now()/1000 - j.updated < 20);
+  $('job').classList.toggle('hide', !show);
+  if (show){
+    const enroll = j.type === 'enroll', idx = j.state === 'done' ? 4 : (ENROLL_IDX[j.step] ?? 1);
+    $('job').className = 'job' + (j.state === 'failed' ? ' bad' : j.state === 'done' ? ' good' : '');
+    $('jobTitle').textContent = enroll ? `Thêm vân tay ID ${j.fid} cho ${j.user_name}${j.label ? ' (' + j.label + ')' : ''}` : `Xóa ID ${j.fid} khỏi cảm biến`;
+    $('jobSteps').innerHTML = enroll ? [0,1,2,3].map(i => `<i class="${j.state === 'failed' ? (i <= idx ? 'bad' : '') : i < idx ? 'ok' : i === idx ? 'on' : ''}"></i>`).join('') : '';
+    $('jobLbl').classList.toggle('hide', !enroll);
+    $('jobMsg').textContent = j.msg; $('jobCancel').classList.toggle('hide', !busy || !canAdmin);
+  }
+  // thiet bi
+  const d = A.dev, dr = d.door;
+  const kv = (k, v) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`;
+  $('devices').innerHTML =
+    `<div class="dev"><div class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><div><b>Board cửa (ESP32)</b><span class="sub">${dr.online ? 'online' : ago(dr.last_poll_ago)} · ${dr.firmware ? 'firmware ' + esc(dr.firmware) : dr.protocol === 'v1' ? 'firmware cũ (v1)' : 'chưa rõ firmware'}</span></div><div class="r"><span class="dot ${dr.online ? 'on' : 'off'}"></span></div></div>` +
+    `<div class="dev w"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 3c-3 4.2-5 7.2-5 10a5 5 0 0 0 10 0c0-2.8-2-5.8-5-10z"/></svg></div><div><b>Module nước</b><span class="sub">${d.water.online ? 'đang chạy' : 'chưa kết nối'}${d.water.simulated ? ' · dữ liệu mô phỏng' : ''}</span></div><div class="r"><span class="dot ${d.water.online ? 'on' : 'off'}"></span></div></div>` +
+    '<div style="margin-top:8px">' + kv('Còi trên board cửa', dr.siren ? 'có' : 'không') + kv('Thêm vân tay từ app', dr.jobs ? 'được' : 'chưa') +
+    kv('Hub chạy được', d.hub.uptime < 3600 ? Math.max(1, Math.round(d.hub.uptime/60)) + ' phút' : Math.round(d.hub.uptime/3600) + ' giờ') + kv('Điều khiển từ xa', d.hub.open_via_tunnel ? 'cho phép' : 'tắt') + kv('Quản trị từ xa', d.hub.admin_via_tunnel ? 'cho phép' : 'tắt') + '</div>' +
+    '<div class="note" style="margin-top:8px">Quyền từ xa đổi trong <b>data/config.json</b> trên máy hub rồi khởi động lại.</div>';
+}
+$('fEnroll').onclick = async () => {
+  const uid = +$('fUser').value; if (!uid) return toast('Chọn người sở hữu vân tay', true);
+  const r = await act('/api/admin/fingers/enroll', {user_id: uid, label: $('fLabel').value.trim()}, 'Đã gửi lệnh, hãy đến board cửa');
+  if (r){ $('fLabel').value = ''; fast = Date.now() + 4000; loadAdmin(); }
 };
-$('ids').onclick = e => {
-  const id = e.target.dataset && e.target.dataset.id; if (!id) return;
-  const rest = allowed.filter(x => String(x) !== id);
-  if (!rest.length) return toast('Phải giữ ít nhất 1 ID', true);
-  if (confirm('Xóa ID ' + id + ' khỏi danh sách được phép?')) saveIds(rest);
+$('jobCancel').onclick = async () => { await act('/api/admin/fingers/job/cancel', {}, 'Đã hủy'); loadAdmin(); };
+$('aGo').onclick = async () => {
+  const n = parseInt($('aId').value, 10); if (!(n >= 1 && n <= 127)) return toast('ID phải từ 1 đến 127', true);
+  if (await act('/api/admin/fingers/assign', {fid: n, user_id: +$('aUser').value}, `Đã gán ID ${n}`)){ $('aId').value = ''; loadAdmin(); }
+};
+$('fingers').onclick = async e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  const fid = b.dataset.f, f = A.fingers.find(x => String(x.fid) === fid);
+  if (!confirm(`Xóa vân tay ID ${fid} của ${f ? f.name : '?'}? Người đó sẽ không mở cửa được bằng ngón này nữa.`)) return;
+  const r = await act(`/api/admin/fingers/${fid}/delete`, {});
+  if (r){ toast(r.sensor_delete_queued ? 'Đã xóa, board đang xóa khỏi cảm biến' : 'Đã thu hồi quyền mở (cảm biến xóa sau khi board online)'); loadAdmin(); }
+};
+$('users').onclick = async e => {
+  const b = e.target.closest('[data-u]'); if (!b) return;
+  const u = A.users.find(x => String(x.id) === b.dataset.u); if (!u) return;
+  if (b.dataset.a === 'lock'){
+    if (u.disabled || confirm(`Khóa tài khoản ${u.name}? Người này bị đăng xuất và vân tay của họ không mở cửa được nữa.`))
+      await act(`/api/admin/users/${u.id}`, {disabled: !u.disabled}, u.disabled ? 'Đã mở khóa' : 'Đã khóa tài khoản');
+  } else if (b.dataset.a === 'pw'){
+    const pw = prompt(`Mật khẩu mới cho ${u.name} (ít nhất 8 ký tự):`); if (!pw) return;
+    await act(`/api/admin/users/${u.id}`, {password: pw}, 'Đã đặt mật khẩu mới, người đó cần đăng nhập lại');
+  } else if (b.dataset.a === 'del'){
+    if (!confirm(`Xóa hẳn tài khoản ${u.name}?` + (u.fingers ? ` ${u.fingers} vân tay của họ sẽ bị thu hồi.` : ''))) return;
+    await act(`/api/admin/users/${u.id}/delete`, {}, 'Đã xóa tài khoản');
+  }
+  loadAdmin();
+};
+const uForm = show => { $('uForm').classList.toggle('hide', !show); $('uAddBtn').classList.toggle('hide', show); if (show) $('uName').focus(); };
+$('uAddBtn').onclick = () => uForm(true); $('uCancel').onclick = () => uForm(false);
+$('uRole').onchange = () => $('uUntilBox').classList.toggle('hide', $('uRole').value !== 'guest');
+$('uName').oninput = () => { if (!$('uUser').dataset.touched) $('uUser').value = $('uName').value.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.|\.$/g,'').slice(0,32); };
+$('uUser').oninput = () => { $('uUser').dataset.touched = '1'; };
+$('uSave').onclick = async () => {
+  const role = $('uRole').value, until = role === 'guest' && $('uUntil').value ? new Date($('uUntil').value).getTime()/1000 : null;
+  const r = await act('/api/admin/users', {name: $('uName').value.trim(), username: $('uUser').value.trim(), role, password: $('uPass').value, valid_until: until}, 'Đã tạo tài khoản');
+  if (r){ ['uName','uUser','uPass','uUntil'].forEach(i => $(i).value = ''); delete $('uUser').dataset.touched; uForm(false); loadAdmin(); }
 };
 
 /* ---------- đăng nhập, cài đặt ---------- */
-$('pinBtn').onclick = () => { pin = $('pin').value.trim(); if (!pin) return; localStorage.setItem('pin', pin); $('pin').value=''; showApp(); loadScenarios(); };
-$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('pinBtn').click(); });
-$('eye').onclick = () => { const p=$('pin'), s = p.type === 'password'; p.type = s ? 'text' : 'password'; $('eye').textContent = s ? 'Ẩn' : 'Hiện'; };
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const username = $('lgUser').value.trim().toLowerCase(), password = $('lgPass').value;
+  if (!username || !password) return;
+  if (setupMode && password !== $('lgPass2').value){ $('loginMsg').textContent = 'Hai mật khẩu không giống nhau'; return; }
+  $('loginBtn').disabled = true;
+  try{
+    const r = await fetch(setupMode ? '/api/auth/setup' : '/api/auth/login', {method:'POST', credentials:'same-origin',
+      headers:{'X-Nat':'1','Content-Type':'application/json'},
+      body: JSON.stringify(setupMode ? {code: $('suCode').value.trim(), name: $('suName').value.trim(), username, password} : {username, password})});
+    if (r.ok){ ['lgPass','lgPass2','suCode'].forEach(i => $(i).value = ''); $('loginMsg').textContent = ''; return showLogin(''); }
+    $('loginMsg').textContent = await r.text();
+  }catch(err){ $('loginMsg').textContent = 'Không kết nối được tới hub'; }
+  finally{ $('loginBtn').disabled = false; }
+};
+$('eye').onclick = () => { const s = $('lgPass').type === 'password'; ['lgPass','lgPass2'].forEach(i => $(i).type = s ? 'text' : 'password'); $('eye').textContent = s ? 'Ẩn' : 'Hiện'; };
+$('pwBtn').onclick = () => $('pwForm').classList.toggle('hide');
+$('pwF').onsubmit = async e => {
+  e.preventDefault();
+  if ($('pwNew').value !== $('pwNew2').value) return toast('Hai mật khẩu mới không giống nhau', true);
+  if (await act('/api/auth/password', {old: $('pwOld').value, new: $('pwNew').value}, 'Đã đổi mật khẩu')){
+    ['pwOld','pwNew','pwNew2'].forEach(i => $(i).value = ''); $('pwForm').classList.add('hide'); loadSessions();
+  }
+};
+function uaName(ua){
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Thiết bị lạ';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  return os + (br ? ' · ' + br : '');
+}
+async function loadSessions(){
+  try{ const d = await (await api('/api/auth/sessions')).json();
+    $('sess').innerHTML = d.sessions.map(s => `<div class="urow"><div class="mt"><b style="font-size:13.5px">${esc(uaName(s.ua || ''))}${s.sid === d.current ? ' <span class="badge b-on">MÁY NÀY</span>' : ''}</b><span class="sub">${esc(s.ip)} · dùng lần cuối ${new Date(s.seen*1000).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span></div>${s.sid === d.current ? '' : `<button class="btn ghost mini" data-sid="${esc(s.sid)}">Đăng xuất</button>`}</div>`).join('');
+    $('sessAll').classList.toggle('hide', d.sessions.length < 2);
+  }catch(e){}
+}
+$('sess').onclick = async e => { const b = e.target.closest('[data-sid]'); if (!b) return; await act('/api/auth/sessions/revoke', {sid: b.dataset.sid}, 'Đã đăng xuất máy đó'); loadSessions(); };
+$('sessAll').onclick = async () => { await act('/api/auth/sessions/revoke', {all: true}, 'Đã đăng xuất mọi máy khác'); loadSessions(); };
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
 document.querySelectorAll('#chips .chip').forEach(c => c.onclick = () => { filter = c.dataset.k; document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('sel', x === c)); renderHist(); });
-const sheet = (show) => { $('sheet').classList.toggle('show', show); $('scrim').classList.toggle('show', show); };
-$('openSet').onclick = () => sheet(true); $('scrim').onclick = () => sheet(false);
-$('logout').onclick = () => { sheet(false); showLogin(''); };
+function sheet(show){ $('sheet').classList.toggle('show', show); $('scrim').classList.toggle('show', show); }
+$('openSet').onclick = () => { sheet(true); loadSessions(); }; $('scrim').onclick = () => sheet(false);
+$('logout').onclick = async () => { try{ await post('/api/auth/logout'); }catch(e){} ME = null; showLogin('Đã đăng xuất'); };
 function syncSw(){ $('swNotif').classList.toggle('on', pref('notif')); $('swVib').classList.toggle('on', localStorage.getItem('vib') === null || pref('vib')); }
 $('swNotif').onclick = async () => {
   if (pref('notif')){ localStorage.setItem('notif','0'); return syncSw(); }
@@ -799,10 +1043,11 @@ if (matchMedia('(display-mode: standalone)').matches) $('installTx').textContent
 /* ---------- khởi động ---------- */
 syncSw();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(()=>{});
-if (pin){ showApp(); loadScenarios(); } else showLogin('');
-(function loop(){ setTimeout(() => { if (pin && !document.hidden) refreshAll(false); loop(); }, Date.now() < fast ? 700 : 2000); })();
-setInterval(() => { if (pin && !document.hidden) refreshAll(true); }, 30000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && pin) refreshAll(true); });
+localStorage.removeItem('pin');     // PIN cu khong con dung
+showLogin('');
+(function loop(){ setTimeout(() => { if (ME && !document.hidden) refreshAll(false); loop(); }, Date.now() < fast ? 700 : 2000); })();
+setInterval(() => { if (ME && !document.hidden) refreshAll(true); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ME) refreshAll(true); });
 </script>
 </body>
 </html>

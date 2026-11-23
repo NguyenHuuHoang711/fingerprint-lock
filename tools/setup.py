@@ -70,7 +70,7 @@ def main():
     except OSError:
         pass
     print("Da tao", CFG)
-    print("PIN dang nhap app:", cfg["web_pin"])
+    print("Ma cai dat (de tao tai khoan quan tri dau tien trong app):", cfg["web_pin"])
     print("Tiep theo (tuy chon):  python tools/setup.py --firmware   de tao secrets.h cho cac board.")
 
 

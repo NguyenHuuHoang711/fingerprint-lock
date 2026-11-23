@@ -6,16 +6,11 @@ from fastapi.testclient import TestClient
 from server.app import app
 
 
-import json, os
-
-TEST_PIN = json.load(open(os.environ["NAT_CONFIG"]))["web_pin"]
-
-
 @pytest.fixture
-def client():
-    # Moi /api/* gio can PIN cua hub
-    with TestClient(app, headers={"X-Pin": TEST_PIN}) as c:
-        yield c
+def client(login):
+    # Moi /api/* gio can dang nhap; POST can header X-Nat (chong CSRF)
+    with TestClient(app, headers={"X-Nat": "1"}) as c:
+        yield login(c)
 
 
 def test_api_status(client):

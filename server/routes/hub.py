@@ -1,16 +1,19 @@
 """
-Hub Nha An Toan trong FastAPI: bao ve (PIN, LAN/tunnel), app di dong, module cua, coi dung chung, va
-API rut gon cho app ve module nuoc.
+Hub Nha An Toan trong FastAPI: dang nhap + phan quyen, app di dong, module cua, coi dung chung,
+quan tri (nguoi dung, van tay, thiet bi) va API rut gon cho app ve module nuoc.
 
 Quy tac truy cap:
-  * /scan /poll /ack (ESP32 cua): chi mang noi bo, qua tunnel cloudflared -> 404.
-  * /api/*: can header X-Pin. Sai 5 lan / 10 phut -> khoa IP do 15 phut.
-  * Qua tunnel: lenh "dieu khien an toan" (mo cua, van, tat coi) theo allow_open_via_tunnel;
-    lenh "quan tri" (van tay, kich ban, mau, thu coi...) theo allow_admin_via_tunnel; POST khac -> 403.
+  * /scan /poll /ack /job (ESP32 cua): chi mang noi bo; co header Cloudflare -> 404.
+  * /api/*: can phien dang nhap (cookie HttpOnly "nat_s"). POST phai co header "X-Nat: 1" (chong CSRF).
+    Dang nhap sai 5 lan / 10 phut -> khoa IP do 15 phut.
+  * Vai tro: guest (chi mo cua) < member (xem + dieu khien an toan) < admin (moi thu).
+  * Qua tunnel: dieu khien an toan theo allow_open_via_tunnel; quan tri theo allow_admin_via_tunnel;
+    tai khoan ca nhan (doi mat khau, dang xuat) luon duoc; tao quan tri vien dau tien chi trong LAN.
 """
 import hmac
 import json
 import os
+import platform
 import time
 from typing import Any, Dict
 from urllib.parse import parse_qs
@@ -19,23 +22,29 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 
 import config
+from lock.accounts import RANK, AccountError, Accounts
 from lock.service import LockService
 
 router = APIRouter()
 services: Dict[str, Any] = {}        # gan tu server/app.py (chung voi api.py)
 svc: LockService = None              # tao trong lifespan
+acc: Accounts = None
 
-PIN_FAILS, PIN_WINDOW, PIN_BLOCK = 5, 600, 900
+COOKIE = "nat_s"
+ROLE_VI = {"admin": "quản trị", "member": "thành viên", "guest": "khách"}
+LOGIN_FAILS, LOGIN_WINDOW, LOGIN_BLOCK = 5, 600, 900
 _fails: Dict[str, list] = {}
 _blocked: Dict[str, float] = {}
 
-DEVICE_PATHS = {"/scan", "/poll", "/ack"}
+DEVICE_PATHS = {"/scan", "/poll", "/ack", "/job"}
 LAN_ONLY = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
+PUBLIC_API = {"/api/auth/state", "/api/auth/login", "/api/auth/setup"}
+SELF_POST = {"/api/auth/logout", "/api/auth/password", "/api/auth/sessions/revoke"}
+GUEST_GET = {"/api/lock/status", "/api/auth/me", "/api/auth/sessions"}
 CONTROL_POST = {"/api/lock/open", "/api/actuators/valve", "/api/actuators/alarm",
                 "/api/water/valve", "/api/water/alarm", "/api/siren/mute"}
-ADMIN_POST = {"/api/lock/allowed", "/api/scenarios/activate", "/api/scenarios/inject", "/api/sensors/config",
-              "/api/baseline/reset", "/api/actuators/sample/trigger", "/api/actuators/sample/reset",
-              "/api/water/sample", "/api/water/scenario", "/api/siren/test"}
+GUEST_POST = {"/api/lock/open"}
+MEMBER_POST = CONTROL_POST - GUEST_POST
 
 WATER_LEVELS = {"NORMAL": 0, "WARNING": 1, "ABNORMAL": 2, "SUSPECTED CONTAMINATION": 3, "ELECTRICAL HAZARD": 4}
 WATER_VI = {"NORMAL": "Bình thường", "WARNING": "Cảnh báo nhẹ", "ABNORMAL": "Bất thường",
@@ -50,7 +59,7 @@ MANIFEST = {
     "icons": [{"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
               {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
 }
-SW_JS = """const C='nat-v2', SHELL=['/','/manifest.json','/static/icon-192.png','/static/icon-512.png','/static/icon.svg'];
+SW_JS = """const C='nat-v3', SHELL=['/','/manifest.json','/static/icon-192.png','/static/icon-512.png','/static/icon.svg'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).catch(()=>{}));});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
@@ -61,63 +70,77 @@ self.addEventListener('fetch',e=>{
 });"""
 
 
-def init_hub(app_services: Dict[str, Any], lock_service: LockService):
-    global services, svc
-    services = app_services
-    svc = lock_service
+def init_hub(app_services: Dict[str, Any], lock_service: LockService, accounts: Accounts):
+    global services, svc, acc
+    services, svc, acc = app_services, lock_service, accounts
 
 
 # ---------------- bao ve ----------------
 def via_tunnel(request: Request) -> bool:
-    # Co header Cloudflare tu BAT KY nguon nao -> coi la tu xa (an toan ca khi chay trong Docker, noi
-    # cloudflared khong den tu 127.0.0.1). Nguoi trong LAN gia header chi tu ha quyen cua chinh minh.
+    # Co header Cloudflare tu BAT KY nguon nao -> coi la tu xa (an toan ca khi chay trong Docker).
     return bool(request.headers.get("cf-ray") or request.headers.get("cf-connecting-ip"))
 
 
 def client_ip(request: Request) -> str:
     peer = request.client.host if request.client else "?"
-    # Chi tin IP trong header khi ket noi den tu chinh may nay (cloudflared), de khong ai doi IP gia ma ne khoa PIN.
     if via_tunnel(request) and peer in ("127.0.0.1", "::1"):
         return request.headers.get("cf-connecting-ip", "tunnel")
     return peer
 
 
-def _pin_check(request: Request):
+def _blocked_resp(request: Request):
+    if _blocked.get(client_ip(request), 0) > time.time():
+        return PlainTextResponse("Nhập sai quá nhiều lần, thử lại sau ít phút", 429)
+    return None
+
+
+def _note_login_fail(request: Request, what: str):
     ip, now = client_ip(request), time.time()
-    if _blocked.get(ip, 0) > now:
-        return PlainTextResponse("locked", 429)
-    if hmac.compare_digest(request.headers.get("x-pin", "").encode(), svc.pin.encode()):
-        _fails.pop(ip, None)
-        return None
-    recent = [t for t in _fails.get(ip, []) if now - t < PIN_WINDOW] + [now]
-    if len(recent) >= PIN_FAILS:
-        _blocked[ip] = now + PIN_BLOCK
+    recent = [t for t in _fails.get(ip, []) if now - t < LOGIN_WINDOW] + [now]
+    if len(recent) >= LOGIN_FAILS:
+        _blocked[ip] = now + LOGIN_BLOCK
         recent = []
-        svc.log(f"Canh bao: IP {ip} nhap sai PIN nhieu lan, khoa 15 phut", "warn")
+        svc.log(f"Cảnh báo: IP {ip} {what} sai nhiều lần, khóa 15 phút", "warn")
     _fails[ip] = recent
-    return PlainTextResponse("pin", 401)
+
+
+def required_role(method: str, path: str) -> str:
+    if path.startswith("/api/admin/"):
+        return "admin"
+    if method in ("GET", "HEAD"):
+        return "guest" if path in GUEST_GET else "member"
+    if path in SELF_POST or path in GUEST_POST:
+        return "guest"
+    if path in MEMBER_POST:
+        return "member"
+    return "admin"
 
 
 async def guard(request: Request, call_next):
     path, tun = request.url.path, via_tunnel(request)
-    request.state.tunnel = tun
+    request.state.tunnel, request.state.user, request.state.sid = tun, None, None
     if tun and (path in DEVICE_PATHS or path in LAN_ONLY):
         return PlainTextResponse("not found", 404)
     if path.startswith("/api/"):
-        if svc is None:
+        if svc is None or acc is None:
             return PlainTextResponse("dang khoi dong", 503)
-        denied = _pin_check(request)
-        if denied:
-            return denied
-        if tun and request.method not in ("GET", "HEAD"):
-            if path in CONTROL_POST:
-                if not svc.open_via_tunnel:
-                    return PlainTextResponse("dieu khien tu xa dang tat", 403)
-            elif path in ADMIN_POST:
-                if not svc.admin_via_tunnel:
-                    return PlainTextResponse("chi lam duoc trong mang noi bo", 403)
-            else:
-                return PlainTextResponse("khong cho phep qua tunnel", 403)
+        post = request.method not in ("GET", "HEAD")
+        if post and request.headers.get("x-nat") != "1":
+            return PlainTextResponse("thieu header X-Nat", 403)          # chong CSRF
+        if path not in PUBLIC_API:
+            user, sid = acc.session_user(request.cookies.get(COOKIE))
+            if not user:
+                return PlainTextResponse("Cần đăng nhập", 401)
+            request.state.user, request.state.sid = user, sid
+            need = required_role(request.method, path)
+            if RANK[user["role"]] < RANK[need]:
+                return PlainTextResponse("Tài khoản của bạn không có quyền này", 403)
+            if tun and post and path not in SELF_POST:
+                if path in CONTROL_POST:
+                    if not svc.open_via_tunnel:
+                        return PlainTextResponse("Điều khiển từ xa đang tắt", 403)
+                elif not svc.admin_via_tunnel:
+                    return PlainTextResponse("Việc quản trị chỉ làm được trong mạng nhà", 403)
     resp = await call_next(request)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
@@ -131,8 +154,36 @@ async def form(request: Request) -> dict:
     return {k: v[0] for k, v in parse_qs(raw).items()}
 
 
+async def body_json(request: Request) -> dict:
+    try:
+        d = json.loads((await request.body())[:8192] or b"{}")
+        return d if isinstance(d, dict) else {}
+    except ValueError:
+        return {}
+
+
 def who(request: Request) -> str:
-    return "tu xa" if request.state.tunnel else "app"
+    u = request.state.user
+    name = u["name"] if u else "?"
+    return f"{name}, từ xa" if request.state.tunnel else f"{name}, trong nhà"
+
+
+def err(msg, code=400):
+    return PlainTextResponse(str(msg), code)
+
+
+def me(request: Request):
+    u = request.state.user
+    tun = request.state.tunnel
+    d = Accounts.public(u)
+    d.update(remote=tun, can_open=(not tun) or svc.open_via_tunnel,
+             can_admin=u["role"] == "admin" and ((not tun) or svc.admin_via_tunnel))
+    return d
+
+
+def _set_cookie(resp: Response, request: Request, token: str):
+    resp.set_cookie(COOKIE, token, max_age=30 * 86400, httponly=True, samesite="strict", path="/",
+                    secure=via_tunnel(request) or request.url.scheme == "https")
 
 
 # ---------------- app di dong ----------------
@@ -171,33 +222,120 @@ async def dev_ack(request: Request):
     return PlainTextResponse(text, code)
 
 
+@router.post("/job", include_in_schema=False)
+async def dev_job(request: Request):
+    code, text = svc.handle_job_report(await form(request))
+    return PlainTextResponse(text, code)
+
+
+# ---------------- dang nhap ----------------
+@router.get("/api/auth/state")
+async def auth_state(request: Request):
+    user, _ = acc.session_user(request.cookies.get(COOKIE))
+    request.state.user = user
+    return {"setup_needed": not acc.has_users(), "setup_allowed": not via_tunnel(request),
+            "user": me(request) if user else None}
+
+
+@router.post("/api/auth/setup")
+async def auth_setup(request: Request):
+    """Tao quan tri vien dau tien. Chi khi chua co ai, chi trong mang nha, can ma cai dat (PIN cu)."""
+    if acc.has_users():
+        return err("Đã có tài khoản, hãy đăng nhập", 409)
+    if via_tunnel(request):
+        return err("Chỉ tạo được tài khoản đầu tiên trong mạng nhà", 403)
+    blocked = _blocked_resp(request)
+    if blocked:
+        return blocked
+    d = await body_json(request)
+    if not hmac.compare_digest(str(d.get("code", "")).encode(), svc.setup_code.encode()):
+        _note_login_fail(request, "nhập mã cài đặt")
+        return err("Mã cài đặt không đúng", 401)
+    try:
+        u = acc.create_user(d.get("username"), d.get("name") or "Quản trị", "admin", d.get("password") or "")
+    except AccountError as e:
+        return err(e)
+    acc.migrate_allowed(sorted(svc.legacy_allowed), u["id"])
+    svc.log(f"Tạo tài khoản quản trị đầu tiên: {u['name']} ({u['username']})")
+    resp = JSONResponse({"ok": True})
+    _set_cookie(resp, request, acc.new_session(u["id"], client_ip(request), request.headers.get("user-agent", "")))
+    return resp
+
+
+@router.post("/api/auth/login")
+async def auth_login(request: Request):
+    blocked = _blocked_resp(request)
+    if blocked:
+        return blocked
+    d = await body_json(request)
+    u = acc.authenticate(d.get("username"), d.get("password"))
+    if not u:
+        _note_login_fail(request, "đăng nhập")
+        return err("Sai tên đăng nhập hoặc mật khẩu (hoặc tài khoản đã bị khóa / hết hạn)", 401)
+    _fails.pop(client_ip(request), None)
+    resp = JSONResponse({"ok": True})
+    _set_cookie(resp, request, acc.new_session(u["id"], client_ip(request), request.headers.get("user-agent", "")))
+    return resp
+
+
+@router.post("/api/auth/logout")
+async def auth_logout(request: Request):
+    acc.revoke_session(request.state.user["id"], request.state.sid)
+    resp = PlainTextResponse("ok")
+    resp.delete_cookie(COOKIE, path="/")
+    return resp
+
+
+@router.get("/api/auth/me")
+async def auth_me(request: Request):
+    return me(request)
+
+
+@router.post("/api/auth/password")
+async def auth_password(request: Request):
+    d, u = await body_json(request), request.state.user
+    from lock.accounts import check_password
+    if not check_password(d.get("old") or "", u["pw"]):
+        _note_login_fail(request, "nhập mật khẩu cũ")
+        return err("Mật khẩu hiện tại không đúng", 401)
+    try:
+        acc.update_user(u["id"], password=d.get("new") or "")
+    except AccountError as e:
+        return err(e)
+    svc.log(f"{u['name']} đổi mật khẩu")
+    resp = JSONResponse({"ok": True})
+    _set_cookie(resp, request, acc.new_session(u["id"], client_ip(request), request.headers.get("user-agent", "")))
+    return resp
+
+
+@router.get("/api/auth/sessions")
+async def auth_sessions(request: Request):
+    return {"current": request.state.sid, "sessions": acc.list_sessions(request.state.user["id"])}
+
+
+@router.post("/api/auth/sessions/revoke")
+async def auth_revoke(request: Request):
+    d, uid = await body_json(request), request.state.user["id"]
+    n = acc.revoke_others(uid, request.state.sid) if d.get("all") else acc.revoke_session(uid, str(d.get("sid", "")))
+    return {"revoked": n}
+
+
 # ---------------- cua ----------------
 @router.get("/api/lock/status")
 async def lock_status(request: Request):
     st = svc.status()
-    tun = request.state.tunnel
-    st.update({"remote": tun, "can_open": (not tun) or svc.open_via_tunnel,
-               "can_admin": (not tun) or svc.admin_via_tunnel, "siren": svc.siren_status()})
+    u = me(request)
+    st.update({"remote": u["remote"], "can_open": u["can_open"], "can_admin": u["can_admin"],
+               "siren": svc.siren_status(), "me": u, "my_fingers": acc.fingers_of(u["id"])})
+    if u["role"] == "guest":
+        st["events"], st["today"] = [], {}
     return st
 
 
 @router.post("/api/lock/open")
 async def lock_open(request: Request):
-    svc.queue_open("tu xa qua tunnel, app" if request.state.tunnel else "app trong mang noi bo")
+    svc.queue_open(who(request).replace(", từ xa", ", từ xa qua app").replace(", trong nhà", ", app trong nhà"))
     return PlainTextResponse("queued")
-
-
-@router.post("/api/lock/allowed")
-async def lock_allowed(request: Request):
-    f = await form(request)
-    try:
-        ids = {int(x) for x in f.get("ids", "").split(",") if x.strip()}
-    except ValueError:
-        return PlainTextResponse("bad", 400)
-    if not ids or any(i < 1 or i > 127 for i in ids):
-        return PlainTextResponse("can it nhat 1 ID, moi ID tu 1 den 127", 400)
-    svc.set_allowed(ids)
-    return {"allowed": sorted(ids)}
 
 
 @router.get("/api/history")
@@ -213,15 +351,161 @@ async def siren_mute(request: Request):
     if water:
         re_.set_alarm_mute(True)
     intr = svc.silence_intrusion()
-    svc.log(f"Tat coi bao dong ({who(request)})" if (water or intr) else f"Tat coi: coi dang im ({who(request)})", "info")
+    svc.log(f"Tắt còi báo động ({who(request)})" if (water or intr) else f"Bấm tắt còi khi còi đang im ({who(request)})")
     return PlainTextResponse("ok")
 
 
 @router.post("/api/siren/test")
 async def siren_test(request: Request):
     svc.test_siren()
-    svc.log(f"Thu coi bao dong ({who(request)})")
+    svc.log(f"Thử còi báo động ({who(request)})")
     return PlainTextResponse("ok")
+
+
+# ---------------- quan tri: nguoi dung ----------------
+def _valid_until(d):
+    v = d.get("valid_until")
+    if v in (None, "", 0):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        raise AccountError("Ngày hết hạn không hợp lệ")
+
+
+@router.get("/api/admin/users")
+async def admin_users():
+    return {"users": acc.list_users()}
+
+
+@router.post("/api/admin/users")
+async def admin_user_create(request: Request):
+    d = await body_json(request)
+    try:
+        u = acc.create_user(d.get("username"), d.get("name") or "", d.get("role") or "member",
+                            d.get("password") or "", _valid_until(d))
+    except AccountError as e:
+        return err(e)
+    svc.log(f"{request.state.user['name']} thêm tài khoản {u['name']} ({ROLE_VI[u['role']]})")
+    return u
+
+
+@router.post("/api/admin/users/{uid}")
+async def admin_user_update(uid: int, request: Request):
+    d = await body_json(request)
+    try:
+        kw = {k: d[k] for k in ("name", "role") if d.get(k)}
+        if "disabled" in d:
+            kw["disabled"] = bool(d["disabled"])
+        if "valid_until" in d:
+            kw["valid_until"] = _valid_until(d)
+        if d.get("password"):
+            kw["password"] = d["password"]
+        if uid == request.state.user["id"] and (kw.get("disabled") or kw.get("role", "admin") != "admin"):
+            return err("Không tự khóa hoặc tự hạ quyền chính mình")
+        u = acc.update_user(uid, **kw)
+    except AccountError as e:
+        return err(e)
+    names = {"name": "tên", "role": "vai trò", "disabled": "mở khóa" if not kw.get("disabled") else "khóa",
+             "valid_until": "hạn dùng", "password": "mật khẩu"}
+    what = ", ".join(names[k] for k in kw)
+    svc.log(f"{request.state.user['name']} sửa tài khoản {u['name']} ({what})")
+    return u
+
+
+@router.post("/api/admin/users/{uid}/delete")
+async def admin_user_delete(uid: int, request: Request):
+    if uid == request.state.user["id"]:
+        return err("Không tự xóa chính mình")
+    try:
+        name, fids = acc.delete_user(uid)
+    except AccountError as e:
+        return err(e)
+    svc.log(f"{request.state.user['name']} xóa tài khoản {name}" + (f", thu hồi vân tay {fids}" if fids else ""))
+    return {"ok": True, "revoked_fingers": fids}
+
+
+# ---------------- quan tri: van tay ----------------
+@router.get("/api/admin/fingers")
+async def admin_fingers():
+    return {"fingers": acc.list_fingers(), "next_free": acc.free_fid(svc.sensor_used), "job": svc.job_status(),
+            "board_jobs": svc.device_info()["jobs"]}
+
+
+@router.post("/api/admin/fingers/enroll")
+async def admin_finger_enroll(request: Request):
+    d = await body_json(request)
+    u = acc.get(d.get("user_id"))
+    if not u:
+        return err("Chọn người sở hữu vân tay")
+    fid = d.get("fid") or acc.free_fid(svc.sensor_used)
+    try:
+        fid = int(fid)
+        if not 1 <= fid <= 127:
+            raise ValueError
+    except (TypeError, ValueError):
+        return err("ID vân tay từ 1 đến 127")
+    if not svc.device_info()["jobs"]:
+        return err("Board cửa chưa sẵn sàng (offline hoặc firmware cũ chưa hỗ trợ đăng ký từ app)", 409)
+    try:
+        j = svc.queue_job("enroll", fid, u["id"], (d.get("label") or "")[:40], u["name"])
+    except ValueError as e:
+        return err(e, 409)
+    svc.log(f"{request.state.user['name']} bắt đầu thêm vân tay ID {fid} cho {u['name']}")
+    return j
+
+
+@router.post("/api/admin/fingers/assign")
+async def admin_finger_assign(request: Request):
+    """Gan mot ID da co san tren cam bien (dang ky bang Serial truoc day) cho mot nguoi."""
+    d = await body_json(request)
+    u = acc.get(d.get("user_id"))
+    if not u:
+        return err("Chọn người sở hữu vân tay")
+    try:
+        acc.add_finger(int(d.get("fid")), u["id"], d.get("label") or "")
+    except (AccountError, TypeError, ValueError) as e:
+        return err(e if isinstance(e, AccountError) else "ID vân tay từ 1 đến 127")
+    svc.log(f"{request.state.user['name']} gán vân tay ID {d.get('fid')} cho {u['name']}")
+    return {"ok": True}
+
+
+@router.post("/api/admin/fingers/{fid}/delete")
+async def admin_finger_delete(fid: int, request: Request):
+    n = acc.remove_finger(fid)                   # thu hoi quyen NGAY, ke ca khi board offline
+    queued = False
+    if svc.device_info()["jobs"]:
+        try:
+            svc.queue_job("delete", fid)
+            queued = True
+        except ValueError:
+            pass
+    svc.log(f"{request.state.user['name']} xóa vân tay ID {fid}" + ("" if queued else " (cảm biến sẽ xóa sau)"))
+    return {"removed": n, "sensor_delete_queued": queued}
+
+
+@router.get("/api/admin/fingers/job")
+async def admin_finger_job():
+    return {"job": svc.job_status()}
+
+
+@router.post("/api/admin/fingers/job/cancel")
+async def admin_finger_job_cancel():
+    return {"cancelled": svc.cancel_job()}
+
+
+# ---------------- quan tri: thiet bi + he thong ----------------
+@router.get("/api/admin/devices")
+async def admin_devices():
+    ev = services.get("last_evaluation")
+    return {
+        "door": svc.device_info(),
+        "water": {"online": ev is not None, "simulated": os.getenv("NAT_WATER_REAL", "0") != "1",
+                  "device_id": "water-guardian-node-01"},
+        "hub": {"uptime": time.time() - svc.started, "port": config.SERVER_PORT, "python": platform.python_version(),
+                "open_via_tunnel": svc.open_via_tunnel, "admin_via_tunnel": svc.admin_via_tunnel,
+                "mqtt_bind": config.MQTT_BIND},
+    }
 
 
 # ---------------- nuoc (ban rut gon cho app) ----------------
@@ -277,23 +561,23 @@ async def water_act(act: str, request: Request):
     if act == "valve" and f.get("action") in ("OPEN", "CLOSE"):
         mode = "MANUAL" if f.get("mode") == "MANUAL" else "AUTO"
         re_.set_valve(f["action"], mode=mode, source="APP_" + ("REMOTE" if request.state.tunnel else "LAN"))
-        text = ("Mo" if f["action"] == "OPEN" else "Dong") + f" van nuoc ({w}, che do {mode})"
+        text = ("Mở" if f["action"] == "OPEN" else "Đóng") + f" van nước ({w}" + (", thủ công)" if mode == "MANUAL" else ", về tự động)")
     elif act == "alarm" and f.get("muted") in ("0", "1"):
         re_.set_alarm_mute(f["muted"] == "1")
-        text = ("Tat tieng" if f["muted"] == "1" else "Bat lai") + f" coi bao nuoc ({w})"
+        text = ("Tắt tiếng" if f["muted"] == "1" else "Bật lại") + f" còi báo nước ({w})"
     elif act == "sample" and f.get("op") in ("trigger", "reset"):
         if f["op"] == "trigger":
             pkt, ev = services.get("last_packet"), services.get("last_evaluation")
             readings = {k: r.model_dump() for k, r in pkt.readings.items()} if pkt else {}
             re_.trigger_sample_manually(readings, anomaly_score=ev.anomaly_score if ev else 0.0, status="MANUAL_COMMAND")
-            text = f"Lay mau nuoc ({w})"
+            text = f"Lấy mẫu nước kiểm nghiệm ({w})"
         else:
             re_.reset_sample_vial()
-            text = f"Dat lai binh mau ({w})"
+            text = f"Đặt lại bình lấy mẫu ({w})"
     elif act == "scenario" and f.get("id", "").replace("_", "").isalnum():
         if not sim.scenario_mgr.activate_scenario(f["id"]):
             return PlainTextResponse("khong co kich ban nay", 404)
-        text = f"Mo phong kich ban nuoc: {f['id']}"
+        text = f"Chạy kịch bản mô phỏng nước: {f['id']} ({w})"
     else:
         return PlainTextResponse("bad", 400)
     svc.log(text, "info", "water")
@@ -313,8 +597,8 @@ async def water_watch_loop():
         cur = ev.status.value
         if prev is not None and cur != prev and cur in WATER_LEVELS:
             lvl = WATER_LEVELS[cur]
-            svc.log(f"Nuoc: {WATER_VI[cur]}", "info" if lvl == 0 else ("warn" if lvl < 3 else "fail"), "water")
+            svc.log(f"Nước: {WATER_VI[cur]}", "info" if lvl == 0 else ("warn" if lvl < 3 else "fail"), "water")
         if cur == "NORMAL" and re_.state.alarm_muted:
             re_.set_alarm_mute(False)
-            svc.log("Coi nuoc tu bat lai vi nuoc da binh thuong", "info", "water")
+            svc.log("Còi nước tự bật lại vì nước đã bình thường", "info", "water")
         prev = cur

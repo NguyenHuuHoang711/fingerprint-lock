@@ -21,6 +21,7 @@ from server.routes.api import router as api_router, init_services
 from server.routes.ws import hub
 from server.routes import hub as nat
 from lock.service import LockService
+from lock.accounts import Accounts
 
 logging.basicConfig(
     level=logging.INFO,
@@ -89,7 +90,8 @@ async def lifespan(app: FastAPI):
     os.makedirs(config.DATA_DIR, exist_ok=True)
 
     # 0. Module cua van tay + coi dung chung
-    lock_svc = LockService()
+    accounts = Accounts(os.path.join(config.DATA_DIR, "hub.db"))
+    lock_svc = LockService(accounts=accounts)
     app_state["lock"] = lock_svc
 
     # 1. Database
@@ -121,7 +123,7 @@ async def lifespan(app: FastAPI):
     init_services(app_state)
     # Coi tren board cua keu khi he thong nuoc bao dong (chua bi tat tieng)
     lock_svc.water_alarm = lambda: rule_engine.state.alarm_active and not rule_engine.state.alarm_muted
-    nat.init_hub(app_state, lock_svc)
+    nat.init_hub(app_state, lock_svc, accounts)
 
     # 6. Subscribe anomaly detection pipeline to telemetry events
     bus.subscribe("telemetry_raw", on_telemetry_raw)

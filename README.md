@@ -42,12 +42,13 @@ Dự án gốc là **Smart Water Guardian** (giám sát an toàn nguồn nước
 |---|---|
 | `run.py`, `config.py` | Khởi động server, cấu hình chung |
 | `server/app.py` | FastAPI: vòng đời, module nước, gắn hub |
-| `server/routes/hub.py` | Bảo vệ (PIN, LAN/tunnel), app, ESP32 cửa, còi, API nước rút gọn cho app |
+| `server/routes/hub.py` | Đăng nhập + phân quyền, LAN/tunnel, app, ESP32 cửa, còi, quản trị, API nước rút gọn cho app |
+| `lock/accounts.py` | Tài khoản, phiên đăng nhập, vân tay gắn với người (`data/hub.db`) |
 | `server/routes/api.py` | API đầy đủ của module nước |
 | `lock/service.py` | Logic cửa vân tay và còi dùng chung |
 | `core/`, `ml/`, `simulator/`, `mqtt_broker/` | Phân tích nước, mô hình AI, mô phỏng, MQTT |
 | `static/app.html` | App di động |
-| `tools/setup.py` | Tạo `data/config.json` (khóa, PIN). `--firmware` để tạo `secrets.h` |
+| `tools/setup.py` | Tạo `data/config.json` (khóa, mã cài đặt). `--firmware` để tạo `secrets.h` |
 | `tools/lock_simulator.py` | Giả lập 2 ESP32 cửa trên cùng máy |
 | `firmware/esp32_combo` | 1 board: đọc vân tay + khóa + còi |
 | `firmware/esp32_reader`, `esp32_lock_node` | 2 board riêng (còi nằm ở `esp32_lock_node`) |
@@ -68,8 +69,9 @@ start.bat
 
 **Linux/macOS**: `./start.sh`
 
-- Lần đầu: tạo `data/config.json` và **in PIN đăng nhập** (ghi lại PIN này), rồi cài thư viện vào `.venv` (vài phút).
+- Lần đầu: tạo `data/config.json` và **in mã cài đặt** (ghi lại mã này), rồi cài thư viện vào `.venv` (vài phút).
 - Mở `http://localhost:8088`. Điện thoại cùng WiFi mở `http://<IP máy>:8088`.
+- Lần đầu mở app (phải **trong mạng nhà**): nhập mã cài đặt, rồi tự đặt tên đăng nhập và mật khẩu cho tài khoản **quản trị** đầu tiên. Các vân tay cũ trong `allowed_ids` được gán cho tài khoản này. Sau đó thêm người nhà trong tab **Quản trị**.
 - Không có board: mở một cửa sổ khác và chạy `.venv\Scripts\python tools\lock_simulator.py` (Linux: `.venv/bin/python tools/lock_simulator.py`), rồi gõ `quet 3`, `quet 1` hoặc `sai`. Kịch bản nước chọn trong tab **Nước**.
 - Test: `.venv\Scripts\python -m pytest -q`
 
@@ -80,7 +82,7 @@ winget install Cloudflare.cloudflared      (Linux: cài gói cloudflared)
 tunnel.bat                                  (Linux: ./tunnel.sh)
 ```
 
-Mở địa chỉ `https://….trycloudflare.com` trên điện thoại, nhập PIN, chọn **Thêm vào màn hình chính**. Có HTTPS mới bật được thông báo (Cài đặt → Thông báo trên máy). Quick tunnel **đổi địa chỉ mỗi lần chạy**.
+Mở địa chỉ `https://….trycloudflare.com` trên điện thoại, đăng nhập, chọn **Thêm vào màn hình chính**. Có HTTPS mới bật được thông báo (Cài đặt → Thông báo trên máy). Quick tunnel **đổi địa chỉ mỗi lần chạy**.
 
 ## Nạp firmware cửa
 
@@ -89,19 +91,37 @@ Mở địa chỉ `https://….trycloudflare.com` trên điện thoại, nhập 
 3. Chọn **ESP32 Dev Module**, nạp `esp32_combo` (1 board) hoặc `esp32_reader` và `esp32_lock_node` (2 board).
 4. Windows: cho phép Python qua **Windows Firewall** (mạng Private). Nên đặt IP máy server cố định (DHCP reservation), vì đổi IP là phải nạp lại board.
 
-Đăng ký vân tay: Serial Monitor 115200, gõ `e3` rồi làm theo LCD, sau đó thêm ID 3 ở tab **Cửa**. Lệnh khác: `d3` (xóa), `c` (đếm), `x` rồi `xx` (xóa hết).
+## Tài khoản và vân tay
+
+| Vai trò | Được làm |
+|---|---|
+| Quản trị | Mọi thứ: người dùng, vân tay, kịch bản, thử còi |
+| Thành viên | Xem tất cả; mở cửa, đóng/mở van, tắt còi |
+| Khách | Chỉ mở cửa (không xem lịch sử, không xem nước); đặt được ngày hết hạn |
+
+**Thêm vân tay từ app** (cần firmware `combo-2.1` trở lên):
+
+1. Tab **Quản trị** → thẻ **Vân tay** → chọn người, ghi ngón nào → **Thêm vân tay mới**.
+2. Đến board cửa, làm theo LCD: đặt ngón → nhấc ra → đặt lại cùng ngón đó. App hiện từng bước theo thời gian thực.
+3. Xong là người đó mở cửa được ngay; lịch sử ghi tên người mở.
+
+Hub tự chọn ô trống trên cảm biến. Nếu ô đó đã có vân tay cũ (thêm qua Serial), board **không ghi đè** mà báo lỗi, lần sau hub chọn ô khác. **Xóa** vân tay thu hồi quyền mở ngay lập tức, kể cả khi board đang offline (board xóa khỏi cảm biến khi online lại). Khóa hoặc xóa một tài khoản cũng làm vân tay của người đó hết mở được.
+
+Cách cũ (firmware cũ, hoặc không có app): Serial Monitor 115200, gõ `e3` rồi làm theo LCD, sau đó vào **Quản trị → Gán ID đã đăng ký sẵn**. Lệnh khác: `d3` (xóa), `c` (đếm), `x` rồi `xx` (xóa hết).
 
 ## Bảo mật
 
-- Mọi `/api/*` cần header `X-Pin`. Sai 5 lần trong 10 phút thì **IP đó** bị khóa 15 phút.
+- Mọi `/api/*` cần **đăng nhập**. Mật khẩu băm `scrypt`; phiên là cookie `HttpOnly`, `SameSite=Strict` (cookie `Secure` khi đi qua HTTPS), hết hạn sau 30 ngày không dùng. POST cần header `X-Nat: 1` (chống CSRF).
+- Đăng nhập sai 5 lần trong 10 phút thì **IP đó** bị khóa 15 phút. Đổi mật khẩu, khóa tài khoản hay đổi vai trò sẽ đăng xuất mọi máy của người đó. Cài đặt → **Máy đang đăng nhập** để đăng xuất từng máy.
+- Tài khoản quản trị đầu tiên chỉ tạo được trong mạng nhà, bằng mã cài đặt (`web_pin` trong `data/config.json`). Luôn phải còn ít nhất một quản trị viên.
 - **Có header Cloudflare là coi như truy cập từ xa**, kể cả khi server chạy trong Docker.
   - `/scan`, `/poll`, `/ack` và `/docs` bị chặn từ xa.
   - Được phép từ xa: mở cửa, van, tắt còi (`allow_open_via_tunnel`).
-  - Chỉ trong nhà: danh sách vân tay, kịch bản, bình mẫu, thử còi (`allow_admin_via_tunnel`).
+  - Chỉ trong nhà: mọi việc quản trị (người dùng, vân tay, kịch bản, bình mẫu, thử còi) (`allow_admin_via_tunnel`). Từ xa vẫn đổi được mật khẩu của chính mình.
   - Mọi POST khác từ xa bị từ chối.
 - Tin của thiết bị cửa ký HMAC-SHA256 kèm bộ đếm tăng dần (chống giả mạo và gửi lại). Lệnh mở và lệnh còi gắn với một số ngẫu nhiên của board.
 - MQTT broker **không có mật khẩu**, nên mặc định chỉ nghe `127.0.0.1`. Khi lắp nút đo nước thật, đặt `SWG_MQTT_BIND=0.0.0.0` và chỉ làm trong mạng nhà tin cậy.
-- Qua `http://IP:8088` (không HTTPS), PIN đi dạng chữ thường trong WiFi. Ở WiFi dùng chung hãy dùng đường HTTPS.
+- Qua `http://IP:8088` (không HTTPS), mật khẩu đi dạng chữ thường trong WiFi. Ở WiFi dùng chung hãy dùng đường HTTPS.
 
 ## Xử lý sự cố
 
@@ -109,7 +129,9 @@ Mở địa chỉ `https://….trycloudflare.com` trên điện thoại, nhập 
 |---|---|
 | LCD báo `Mat ket noi host` | Sai `HOST_IP` (máy server đổi IP?), server chưa chạy, tường lửa chặn 8088 |
 | Board không vào WiFi | WiFi 5GHz: ESP32 chỉ dùng **2.4GHz** |
+| Nút **Thêm vân tay mới** bị mờ | Board offline hoặc firmware cũ chưa báo phiên bản. Nạp `esp32_combo` mới |
 | Thẻ còi báo "BOARD CHƯA CÓ CÒI" | Board đang chạy firmware cũ (không hỏi `v=2`). Nạp lại firmware mới |
 | LCD trống | Chỉnh biến trở tương phản; kiểm tra địa chỉ `0x27` hay `0x3F` |
 | Không nạp được board | Cáp **có truyền dữ liệu**; `UploadSpeed=115200`; giữ nút BOOT |
+| Quên mật khẩu quản trị | Quản trị viên khác đặt lại trong tab Quản trị. Nếu không còn ai: dừng hub, đổi tên `data/hub.db`, chạy lại và tạo tài khoản mới bằng mã cài đặt |
 | Cloudflared trả 404 mọi trang | Máy có `~/.cloudflared/config.yml` khác. `tunnel.sh` đã dùng HOME riêng |

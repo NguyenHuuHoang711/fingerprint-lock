@@ -23,6 +23,7 @@ const int BUZZER_PIN = 19;
 const bool BUZZER_ENABLED = false;   // false = tam tat coi cho tieng bip thuong (chi dung den LED)
 const bool ALARM_BUZZER = true;      // coi BAO DONG dung chung (nuoc / dot nhap / thu) van keu du tat bip thuong
 const unsigned long ALARM_STALE_MS = 5000;   // mat lien lac host qua lau -> tu tat coi
+const char* FW_VERSION = "combo-2.1";
 
 const bool RELAY_ACTIVE_LOW = true;
 const unsigned long OPEN_TIME_MS = 3000;
@@ -50,6 +51,12 @@ int alarmCode = 0;
 unsigned long alarmSeen = 0;
 bool sirenOn = false;
 unsigned long sirenFlip = 0;
+
+// viec tu hub (dang ky / xoa van tay tu app)
+long lastJobId = 0;
+long pendJob = 0;
+String pendType = "";
+int pendFid = 0;
 
 String lastL1, lastL2;
 unsigned long holdUntil = 0;   // giu thong bao tam thoi, khong bi dong "cho" de len
@@ -152,6 +159,28 @@ String sendScan(bool ok, int id, int conf, bool canRetry = true) {
   return resp;
 }
 
+// Bao tien do viec cho hub: POST /job  sig = HMAC(reader_key, "job|jid|step|ctr")
+void reportJob(long jid, const String& step, bool canRetry = true) {
+  if (jid <= 0 || WiFi.status() != WL_CONNECTED) return;
+  uint32_t ctr = prefs.getUInt("ctr", 0) + 1;
+  prefs.putUInt("ctr", ctr);
+  String body = "job=" + String(jid) + "&step=" + step + "&ctr=" + String(ctr) +
+                "&sig=" + hmacHex(READER_KEY, "job|" + String(jid) + "|" + step + "|" + String(ctr));
+  HTTPClient http;
+  http.setConnectTimeout(2500);
+  http.setTimeout(3000);
+  http.begin(baseUrl() + "/job");
+  http.addHeader("Content-Type", "application/x-www-form-urlencoded");
+  int code = http.POST(body);
+  String resp = http.getString();
+  http.end();
+  if (code == 409 && canRetry && resp.startsWith("replay ")) {
+    long n = resp.substring(7).toInt();
+    if (n >= 0 && n < (long)ctr + 100000L) { prefs.putUInt("ctr", (uint32_t)n); reportJob(jid, step, false); }
+  }
+  Serial.println("job " + String(jid) + " " + step + " -> " + String(code));
+}
+
 void onMatch(int id, int conf) {
   show("Dang gui host...", "ID " + String(id));
   digitalWrite(LED_SEND_PIN, HIGH);
@@ -244,7 +273,7 @@ void pollHost() {
   if (WiFi.status() != WL_CONNECTED) return;
   String nonce = String(esp_random(), HEX) + String(esp_random(), HEX);
   // v=2: xin them dong "alarm" (hub cu khong gui dong nay -> van chay binh thuong)
-  String url = baseUrl() + "/poll?v=2&nonce=" + nonce + "&sig=" + hmacHex(LOCK_KEY, "poll|" + nonce);
+  String url = baseUrl() + "/poll?v=2&fw=" + FW_VERSION + "&nonce=" + nonce + "&sig=" + hmacHex(LOCK_KEY, "poll|" + nonce);
 
   HTTPClient http;
   http.setConnectTimeout(1500);
@@ -257,9 +286,34 @@ void pollHost() {
   lastHostOk = millis();
   resp.trim();
 
-  String line1 = resp, line2 = "";
+  // tach cac dong: dong 1 = none/open, sau do co the co "alarm ..." va "job ..."
+  String line1 = resp, line2 = "", line3 = "";
   int nl = resp.indexOf('\n');
-  if (nl >= 0) { line1 = resp.substring(0, nl); line2 = resp.substring(nl + 1); line1.trim(); line2.trim(); }
+  if (nl >= 0) {
+    line1 = resp.substring(0, nl);
+    String rest = resp.substring(nl + 1);
+    int nl2 = rest.indexOf('\n');
+    if (nl2 >= 0) { line2 = rest.substring(0, nl2); line3 = rest.substring(nl2 + 1); }
+    else line2 = rest;
+    line1.trim(); line2.trim(); line3.trim();
+  }
+  if (line3.startsWith("alarm ")) { String tmp = line2; line2 = line3; line3 = tmp; }
+
+  // "job <type> <jid> <fid> <sig>", sig = HMAC(lock_key, "job|nonce|type|jid|fid")
+  if (line3.startsWith("job ")) {
+    int b1 = line3.indexOf(' '), b2 = line3.indexOf(' ', b1 + 1), b3 = line3.indexOf(' ', b2 + 1), b4 = line3.indexOf(' ', b3 + 1);
+    if (b4 > 0) {
+      String type = line3.substring(b1 + 1, b2);
+      long jid = line3.substring(b2 + 1, b3).toInt();
+      int fid = line3.substring(b3 + 1, b4).toInt();
+      String sig = line3.substring(b4 + 1);
+      if (sig != hmacHex(LOCK_KEY, "job|" + nonce + "|" + type + "|" + String(jid) + "|" + String(fid))) {
+        Serial.println("CANH BAO: viec tu host sai chu ky -> bo qua");
+      } else if (jid > lastJobId && pendJob == 0) {
+        pendJob = jid; pendType = type; pendFid = fid;
+      }
+    }
+  }
 
   // dong 2: "alarm <code> <sig>", sig = HMAC(lock_key, "alarm|nonce|code")
   if (line2.startsWith("alarm ")) {
@@ -291,10 +345,10 @@ void pollHost() {
   if (!doorOpen) openDoor(id, nonce);
 }
 
-bool waitImage(const char* msg) {
-  show("Dang ky van tay", msg);
+bool waitImage(const char* l1, const char* l2 = "") {
+  show(l1, l2);
   unsigned long t0 = millis();
-  while (millis() - t0 < 15000) {
+  while (millis() - t0 < 20000) {
     if (finger.getImage() == FINGERPRINT_OK) return true;
     delay(50);
   }
@@ -302,22 +356,46 @@ bool waitImage(const char* msg) {
   return false;
 }
 
-void enrollFinger(int id) {
-  if (id < 1 || id > 127) { Serial.println("ID phai tu 1 den 127"); return; }
-  if (!waitImage("Dat ngon tay")) return;
-  if (finger.image2Tz(1) != FINGERPRINT_OK) { show("Loi anh lan 1", "", 1500); return; }
-  show("Nhac ngon tay", "ra");
-  delay(1500);
-  while (finger.getImage() != FINGERPRINT_NOFINGER) delay(50);
-  if (!waitImage("Dat lai ngon tay")) return;
-  if (finger.image2Tz(2) != FINGERPRINT_OK) { show("Loi anh lan 2", "", 1500); return; }
-  if (finger.createModel() != FINGERPRINT_OK) { show("2 lan khong khop", "", 1500); return; }
-  if (finger.storeModel(id) == FINGERPRINT_OK) {
-    show("Da luu ID " + String(id), "", 1500);
-    beep(100); delay(100); beep(100);
-  } else {
-    show("Luu that bai", "", 1500);
+// Dang ky van tay vao o 'id'. jid > 0: viec tu app -> bao tung buoc cho hub. Tra ve buoc cuoi.
+String enrollFinger(int id, long jid = 0) {
+  if (id < 1 || id > 127) { Serial.println("ID phai tu 1 den 127"); return "fail_id"; }
+  if (!sensorOk) { show("Khong thay", "cam bien AS608", 1500); return "fail_sensor"; }
+  if (jid > 0 && finger.loadModel(id) == FINGERPRINT_OK) {      // o da co van tay cu -> khong ghi de
+    show("O ID " + String(id) + " da co", "van tay cu", 2500);
+    return "fail_used";
   }
+  reportJob(jid, "place1");
+  if (!waitImage("Them van tay", ("ID " + String(id) + ": dat ngon").c_str())) return "fail_timeout";
+  if (finger.image2Tz(1) != FINGERPRINT_OK) { show("Anh lan 1 mo", "Thu lai", 1500); return "fail_image1"; }
+  show("Tot! Nhac ngon", "tay ra");
+  reportJob(jid, "lift");
+  delay(1000);
+  unsigned long t0 = millis();
+  while (finger.getImage() != FINGERPRINT_NOFINGER && millis() - t0 < 10000) delay(50);
+  reportJob(jid, "place2");
+  if (!waitImage("Dat lai CUNG", "ngon tay do")) return "fail_timeout";
+  if (finger.image2Tz(2) != FINGERPRINT_OK) { show("Anh lan 2 mo", "Thu lai", 1500); return "fail_image2"; }
+  if (finger.createModel() != FINGERPRINT_OK) { show("2 lan khong khop", "Thu lai", 2000); return "fail_mismatch"; }
+  if (finger.storeModel(id) != FINGERPRINT_OK) { show("Luu that bai", "", 1500); return "fail_store"; }
+  show("Da luu van tay", "ID " + String(id), 2000);
+  blinkLed(2);
+  return "done";
+}
+
+// Chay viec hub giao (ngoai pollHost de khong long trong ket noi HTTP)
+void runPendingJob() {
+  if (pendJob <= 0) return;
+  long jid = pendJob; String type = pendType; int fid = pendFid;
+  pendJob = 0;
+  lastJobId = jid;
+  reportJob(jid, "start");
+  String r;
+  if (type == "enroll") r = enrollFinger(fid, jid);
+  else if (type == "delete") {
+    r = (finger.deleteModel(fid) == FINGERPRINT_OK) ? "deleted" : "fail_delete";
+    show(r == "deleted" ? "Da xoa van tay" : "Xoa that bai", "ID " + String(fid), 1500);
+  } else r = "fail_id";
+  reportJob(jid, r);
 }
 
 void handleSerial() {
@@ -328,7 +406,7 @@ void handleSerial() {
   char c = cmd[0];
   int id = cmd.substring(1).toInt();
   if (c == 'e') {
-    enrollFinger(id);
+    Serial.println("Ket qua: " + enrollFinger(id));
   } else if (c == 'd') {
     if (id >= 1 && id <= 127) Serial.println(finger.deleteModel(id) == FINGERPRINT_OK ? "Da xoa" : "Xoa that bai");
     else Serial.println("ID phai tu 1 den 127");
@@ -441,5 +519,6 @@ void loop() {
     lastPoll = millis();
     pollHost();
   }
+  if (!doorOpen) runPendingJob();
   delay(10);
 }
