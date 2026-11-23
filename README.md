@@ -3,10 +3,13 @@
 Dự án gốc là **Smart Water Guardian** (giám sát an toàn nguồn nước). **Khóa cửa vân tay ESP32** được gộp hẳn vào cùng server FastAPI. Hai hệ thống dùng chung **một cổng, một app, một lịch sử và một còi báo động**.
 
 ```
- ESP32 cửa (vân tay AS608 + relay + còi + LCD) ──HTTP, ký HMAC──►┐
-                                                                ├─►  SERVER (run.py, cổng 8088)  ◄── App di động (PWA)
- ESP32 nước (cảm biến + van + bình mẫu) ────────MQTT 1883──────►┘    luật + thống kê + AI            qua cloudflared = HTTPS
+ ESP32 cửa (AS608, relay, còi, LCD, đèn) ──┐                         ┌── App React Native (mobile/), WebSocket 9001
+ ESP32 nước (cảm biến, van, bình mẫu) ─────┼──► BROKER MOSQUITTO ◄───┤
+                          MQTT 1883 / TLS 8883   đăng nhập, ACL,     └── Hub FastAPI (8088): tài khoản, luật, AI nước,
+                                                 QoS 1, retain, LWT       ký lệnh, app web PWA để quản trị
 ```
+
+Mọi thiết bị và app gặp nhau ở **broker Mosquitto**. Hub là bộ não của hệ thống: giữ tài khoản và vai trò, sinh file mật khẩu và ACL cho broker, kiểm tra rồi ký mọi lệnh. Lệnh tới cửa vẫn **ký HMAC theo nonce do board tạo**, nên kẻ nghe lén broker cũng không giả mạo hay phát lại được lệnh mở cửa.
 
 ## Ý tưởng cốt lõi
 
@@ -34,10 +37,12 @@ Khi còi kêu quá lâu/ồn: **Tắt còi** (lần báo đang kêu), **Chế đ
 
 | Phần | Trạng thái |
 |---|---|
-| Cửa vân tay (1 board `esp32_combo`) | **Phần cứng thật**: vân tay → server → relay; còi dùng chung đã thử trên board |
+| Broker | **Mosquitto 2.1** (container): đăng nhập bắt buộc, ACL theo vai trò, QoS 1, retain, LWT, TLS 8883, WebSocket 9001. Kiểm thử `tools/broker_test.py`: 20/20 |
+| Cửa vân tay (1 board `esp32_combo`) | **Phần cứng thật**, firmware **combo-3.0 chạy qua MQTT**: vân tay → broker → hub → lệnh ký → relay. Kiểm thử đầu-cuối `tools/mqtt_e2e.py`: 13/13 |
+| Mô phỏng mạch | `wokwi/`: sơ đồ Wokwi, dùng cùng firmware (`-DWOKWI`, nút bấm thay cảm biến AS608) |
 | Module nước | **Mô phỏng vật lý** (11 kịch bản), chưa có cảm biến nước thật. App ghi rõ "DỮ LIỆU MÔ PHỎNG" |
-| App | PWA cài được lên màn hình chính, sáng/tối, bố cục điện thoại và máy tính |
-| Test | `pytest`: 36 test (nước, AI, cửa, còi, quyền LAN/tunnel) |
+| App | **React Native** (`mobile/`, Expo SDK 58) nối thẳng broker. App web PWA của hub dùng để quản trị: người dùng, vân tay, lab |
+| Test | `pytest`: 60 test (nước, AI, cửa, còi, quyền, broker/ACL, MQTT); lab 27 kịch bản |
 
 ## Cấu trúc
 
@@ -49,7 +54,13 @@ Khi còi kêu quá lâu/ồn: **Tắt còi** (lần báo đang kêu), **Chế đ
 | `lock/accounts.py` | Tài khoản, phiên đăng nhập, vân tay gắn với người (`data/hub.db`) |
 | `server/routes/api.py` | API đầy đủ của module nước |
 | `lock/service.py` | Logic cửa vân tay và còi dùng chung |
-| `core/`, `ml/`, `simulator/`, `mqtt_broker/` | Phân tích nước, mô hình AI, mô phỏng, MQTT |
+| `broker/` | Mosquitto: `mosquitto.conf`, `Containerfile`, `start.sh` |
+| `lock/mqtt_accounts.py` | Sinh `passwd` (PBKDF2-SHA512) và `acl` theo vai trò từ tài khoản hub |
+| `lock/mqtt_link.py` | Cầu nối hub ↔ broker: hỏi-đáp với board cửa, phát trạng thái retain, xử lý lệnh từ app |
+| `mobile/` | App React Native (xem `mobile/README.md`) |
+| `wokwi/` | Mô phỏng mạch board cửa trên Wokwi |
+| `tools/broker_test.py`, `tools/mqtt_e2e.py` | Kiểm thử broker và kiểm thử đầu-cuối, log lưu trong `docs/` |
+| `core/`, `ml/`, `simulator/`, `mqtt_broker/` | Phân tích nước, mô hình AI, mô phỏng, cầu MQTT cho module nước (broker Python cũ chỉ dùng khi chưa có Mosquitto) |
 | `static/app.html` | App di động |
 | `tools/setup.py` | Tạo `data/config.json` (khóa, mã cài đặt). `--firmware` để tạo `secrets.h` |
 | `tools/lock_simulator.py` | Giả lập 2 ESP32 cửa trên cùng máy |
@@ -72,6 +83,10 @@ start.bat
 
 **Linux/macOS**: `./start.sh`
 
+**Broker (chạy một lần, trước hub)**: `./broker/start.sh`. Cần `podman` hoặc Docker (Windows: Docker Desktop, chạy trong Git Bash hoặc WSL). Script sinh mật khẩu thiết bị, CA và chứng chỉ TLS riêng vào `data/mqtt/`. Khi thấy `data/mqtt/creds.json`, hub tự chuyển sang Mosquitto; chưa có thì dùng broker Python cũ, không mật khẩu. Xem log broker: `podman logs -f nat-mosquitto`.
+
+Ubuntu có sẵn hồ sơ AppArmor `mosquitto`, chặn broker trong container đọc file cấu hình và nhận tín hiệu dừng. Vì vậy `broker/Containerfile` chạy broker từ `/usr/local/sbin` và đặt các file theo đường dẫn chuẩn `/etc/mosquitto`.
+
 - Lần đầu: tạo `data/config.json` và **in mã cài đặt** (ghi lại mã này), rồi cài thư viện vào `.venv` (vài phút).
 - Mở `http://localhost:8088`. Điện thoại cùng WiFi mở `http://<IP máy>:8088`.
 - Lần đầu mở app (phải **trong mạng nhà**): nhập mã cài đặt, rồi tự đặt tên đăng nhập và mật khẩu cho tài khoản **quản trị** đầu tiên. Các vân tay cũ trong `allowed_ids` được gán cho tài khoản này. Sau đó thêm người nhà trong tab **Quản trị**.
@@ -89,8 +104,8 @@ Mở địa chỉ `https://….trycloudflare.com` trên điện thoại, đăng 
 
 ## Nạp firmware cửa
 
-1. Arduino IDE hoặc `arduino-cli`, board **esp32 by Espressif**, thư viện **LiquidCrystal I2C** và **Adafruit Fingerprint Sensor Library**.
-2. `python tools/setup.py --firmware`, rồi nhập WiFi **2.4GHz** và **IP máy chạy server**. Hoặc chép `secrets.example.h` thành `secrets.h` rồi sửa tay.
+1. Arduino IDE hoặc `arduino-cli`, board **esp32 by Espressif** (core 3.x), các thư viện **LiquidCrystal I2C**, **Adafruit Fingerprint Sensor Library** và **ArduinoMqttClient**.
+2. Chạy `./broker/start.sh` trước, rồi `python tools/setup.py --firmware` và nhập WiFi **2.4GHz** cùng **IP máy chạy server**. Script tự điền `MQTT_PASS` của board. Cũng có thể chép `secrets.example.h` thành `secrets.h` rồi sửa tay.
 3. Chọn **ESP32 Dev Module**, nạp `esp32_combo` (1 board) hoặc `esp32_reader` và `esp32_lock_node` (2 board).
 4. Windows: cho phép Python qua **Windows Firewall** (mạng Private). Nên đặt IP máy server cố định (DHCP reservation), vì đổi IP là phải nạp lại board.
 
@@ -137,7 +152,13 @@ Có 27 kịch bản, trong đó: mở cửa đúng/sai, khớp nhưng tin cậy 
   - Chỉ trong nhà: mọi việc quản trị (người dùng, vân tay, kịch bản, bình mẫu, thử còi) (`allow_admin_via_tunnel`). Từ xa vẫn đổi được mật khẩu của chính mình.
   - Mọi POST khác từ xa bị từ chối.
 - Tin của thiết bị cửa ký HMAC-SHA256 kèm bộ đếm tăng dần (chống giả mạo và gửi lại). Lệnh mở và lệnh còi gắn với một số ngẫu nhiên của board.
-- MQTT broker **không có mật khẩu**, nên mặc định chỉ nghe `127.0.0.1`. Khi lắp nút đo nước thật, đặt `SWG_MQTT_BIND=0.0.0.0` và chỉ làm trong mạng nhà tin cậy.
+- **Broker Mosquitto**:
+  - Không cho kết nối ẩn danh. Mỗi thiết bị và mỗi tài khoản app có mật khẩu riêng, do hub sinh ra.
+  - ACL chỉ cho đọc và ghi đúng topic của mình: board chỉ ghi `nat/door/door-01/req/*`, app chỉ ghi `nat/app/<tên mình>/req`, khách chỉ đọc `nat/state/door`.
+  - Tài khoản bị khóa hoặc hết hạn bị gỡ khỏi broker trong vòng 5 giây.
+  - Có TLS ở cổng 8883, chứng chỉ do CA riêng của nhà cấp.
+  - Mật khẩu gốc nằm trong `data/mqtt/creds.json` (0600). Container chỉ thấy `data/mqtt/broker/` (passwd, acl, chứng chỉ).
+- Broker Python cũ (`mqtt_broker/`) **không có mật khẩu** và chỉ còn dùng khi chưa chạy Mosquitto; mặc định nghe `127.0.0.1`.
 - Qua `http://IP:8088` (không HTTPS), mật khẩu đi dạng chữ thường trong WiFi. Ở WiFi dùng chung hãy dùng đường HTTPS.
 
 ## Xử lý sự cố

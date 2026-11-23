@@ -16,6 +16,16 @@ def esc(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def mqtt_pass():
+    """Mat khau MQTT cua board cua (door-01): tao boi broker/start.sh trong data/mqtt/creds.json."""
+    p = os.path.join(os.path.dirname(CFG), "mqtt", "creds.json")
+    try:
+        return json.load(open(p, encoding="utf-8"))["devices"]["door-01"]
+    except (OSError, ValueError, KeyError):
+        print("  CHU Y: chua co broker (chay broker/start.sh truoc) -> MQTT_PASS de trong, sua tay sau")
+        return ""
+
+
 def make_firmware_secrets():
     """Hoi WiFi + IP host, roi tao secrets.h cho 3 sketch trong thu muc firmware/."""
     cfg = json.load(open(CFG, encoding="utf-8"))
@@ -27,7 +37,8 @@ def make_firmware_secrets():
             f'#define WIFI_SSID "{esc(ssid)}"\n#define WIFI_PASS "{esc(wpass)}"\n'
             f'#define HOST_IP   "{host}"\n#define HOST_PORT {cfg.get("port", 8088)}\n')
     out = {
-        "esp32_combo": head + f'#define READER_KEY "{cfg["reader_key"]}"\n#define LOCK_KEY   "{cfg["lock_key"]}"\n',
+        "esp32_combo": head + f'#define READER_KEY "{cfg["reader_key"]}"\n#define LOCK_KEY   "{cfg["lock_key"]}"\n'
+                       + f'#define MQTT_PASS  "{mqtt_pass()}"\n',
         "esp32_reader": head + f'#define DEVICE_KEY "{cfg["reader_key"]}"\n',
         "esp32_lock_node": head + f'#define DEVICE_KEY "{cfg["lock_key"]}"\n',
     }
