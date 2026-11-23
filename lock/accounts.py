@@ -61,6 +61,9 @@ class Accounts:
             CREATE TABLE IF NOT EXISTS fingers(
               fid INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, label TEXT, created REAL);
             """)
+            cols = {r[1] for r in c.execute("PRAGMA table_info(users)")}
+            if "notif_seen" not in cols:
+                c.execute("ALTER TABLE users ADD COLUMN notif_seen REAL NOT NULL DEFAULT 0")
         try:
             os.chmod(path, 0o600)
         except OSError:
@@ -167,6 +170,10 @@ class Accounts:
         if not check_password(password or "", u["pw"]) or not self._active(u):
             return None
         return u
+
+    def set_notif_seen(self, uid, ts):
+        with self.lock, self._db() as c:
+            c.execute("UPDATE users SET notif_seen=MAX(notif_seen, ?) WHERE id=?", (float(ts), uid))
 
     # ---------------- phien ----------------
     def new_session(self, uid, ip="", ua=""):

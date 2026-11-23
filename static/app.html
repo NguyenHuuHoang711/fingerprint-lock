@@ -247,6 +247,24 @@ details summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:10px 0 
 .stack{display:grid;gap:10px;margin:20px 0 12px;text-align:left}
 .login .stack .f{margin:0}
 .kv{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:6px 0;border-bottom:1px dashed var(--line)}.kv:last-child{border:0}.kv span:first-child{color:var(--mut)}
+.bell{position:relative}
+.bell .cnt{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--acc);color:#fff;font-size:11px;font-weight:750;display:grid;place-items:center;border:2px solid var(--bg)}
+.bell .cnt.al{background:var(--bad)}
+.ev.unread{background:linear-gradient(90deg,rgba(76,141,255,.10),transparent 70%);border-radius:12px;margin:0 -8px;padding-left:8px;padding-right:8px}
+.ev .x{font-size:11.5px;font-weight:750;color:var(--mut);margin-left:6px}
+.lcd{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#12301a;color:#8cff9e;border-radius:7px;padding:4px 8px;font-size:11px;line-height:1.35;white-space:pre;display:inline-block;min-width:17ch;border:1px solid #1f4d2a;box-shadow:inset 0 0 8px rgba(0,0,0,.4)}
+.lstep{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.lstep:last-child{border:0}.lstep .k{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;flex:none;font-weight:800;font-size:12px}
+.lstep .k.do{background:rgba(76,141,255,.14);color:var(--acc)}.lstep .k.ok{background:rgba(46,204,113,.16);color:var(--ok)}.lstep .k.bad{background:rgba(255,84,104,.16);color:var(--bad)}
+.lstep .bd{flex:1;min-width:0}.lstep .got{font-size:12px;color:var(--mut);overflow-wrap:anywhere}
+.lstep .hw{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:5px}
+.hwb{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(127,127,127,.14);color:var(--mut)}
+.hwb.on{background:rgba(46,204,113,.16);color:var(--ok)}.hwb.al{background:rgba(255,84,104,.16);color:var(--bad)}
+.lrow{border-bottom:1px solid var(--line)}.lrow:last-child{border:0}
+.lrow .urow{border:0;cursor:pointer}.lrow .det{padding:0 0 12px 50px}
+.lgrp{font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--mut);text-transform:uppercase;margin:16px 0 2px}
+.lsum{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.lsum b.big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
 .b-on{background:rgba(46,204,113,.15);color:var(--ok)}.b-off{background:rgba(127,127,127,.15);color:var(--mut)}
 .banner{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:rgba(255,84,104,.14);border:1px solid rgba(255,84,104,.4);color:var(--txt);font-size:14px;margin:12px 0 0}
 .banner svg{color:var(--bad)}
@@ -261,6 +279,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:10px 0 
     <span class="badge b-remote hide" id="remote">TỪ XA</span>
     <span class="sp"></span>
     <span class="pill"><span class="dot" id="cdot"></span><span id="conn">…</span></span>
+    <button class="iconbtn bell hide" id="openNotif" aria-label="Thông báo"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="cnt hide" id="nCnt">0</span></button>
     <button class="iconbtn" id="openSet" aria-label="Cài đặt"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
 </header>
@@ -432,6 +451,19 @@ details summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:10px 0 
     <div class="card"><div id="hist"></div></div>
   </section>
 
+  <!-- LAB -->
+  <section id="p-lab" class="hide">
+    <div class="card section">
+      <h2>Lab mô phỏng<span class="sp"></span><button class="link" data-go="admin">← Quản trị</button></h2>
+      <div class="lsum">
+        <div><b class="big" id="labScore">–</b><div class="sub" id="labWhen">chưa chạy lần nào</div></div>
+        <div style="flex:1;min-width:200px" class="note">Mỗi kịch bản chạy trong một <b>nhà ảo riêng</b>: khóa bí mật mới, tài khoản ảo và board cửa ảo nói đúng giao thức như firmware thật. <b>Không đụng</b> board, relay, còi hay dữ liệu thật.</div>
+        <button class="btn" id="labAll">Chạy tất cả</button>
+      </div>
+    </div>
+    <div class="card section"><div id="labList"></div></div>
+  </section>
+
   <!-- QUẢN TRỊ -->
   <section id="p-admin" class="hide">
     <div class="banner hide section" id="admRemote" style="background:rgba(255,176,32,.14);color:var(--warn)"><svg class="i" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.1"/></svg><span>Đang truy cập từ xa: chỉ xem. Muốn thay đổi, hãy mở app trong mạng nhà.</span></div>
@@ -459,6 +491,10 @@ details summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:10px 0 
           </details>
         </div>
         <div class="card"><h2>Thiết bị</h2><div id="devices"></div></div>
+        <button class="card" data-go="lab" style="text-align:left;border:1px solid var(--line);display:flex;gap:12px;align-items:center;color:var(--txt);font:inherit">
+          <div class="av fp" style="background:rgba(47,196,232,.14);color:var(--water)"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg></div>
+          <div style="flex:1"><b style="display:block;font-size:14.5px">Lab mô phỏng</b><span class="sub">Chạy thử các tình huống cửa và nước trong một nhà ảo, chấm ĐẠT/HỎNG</span></div>
+          <span class="badge b-off" id="labBadge">CHƯA CHẠY</span></button>
       </div>
       <div class="card" style="align-self:start">
         <h2>Người dùng<span class="sp"></span><button class="btn mini" id="uAddBtn">+ Thêm</button></h2>
@@ -508,12 +544,24 @@ details summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:10px 0 
     <button class="btn ghost full mini" id="sessAll" style="margin-top:8px">Đăng xuất mọi máy khác</button></div>
   <button class="btn ghost full" id="logout" style="margin-top:14px">Đăng xuất</button>
 </div>
+<div class="sheet" id="nsheet" role="dialog" aria-label="Thông báo">
+  <div class="grab"></div>
+  <h3 style="display:flex;align-items:center">Thông báo<span style="flex:1"></span><button class="link" id="nClose">Đóng</button></h3>
+  <div class="chips" id="nchips">
+    <button class="chip sel" data-k="all">Tất cả</button>
+    <button class="chip" data-k="alert">Cảnh báo</button>
+    <button class="chip" data-k="door">Mở cửa</button>
+  </div>
+  <div id="nlist"></div>
+  <div class="note hide" id="nHint" style="margin-top:12px">Muốn điện thoại tự báo cả khi đang dùng app khác: Cài đặt → <b>Thông báo trên máy</b> (cần mở app qua đường HTTPS).</div>
+</div>
 <div id="toast" role="status"></div>
 
 <script>
 const $ = id => document.getElementById(id);
 let ME = null, setupMode = false, A = null, lastJob = null;
-const PAGES = {guest:['door'], member:['home','door','water','hist'], admin:['home','door','water','hist','admin']};
+const PAGES = {guest:['door'], member:['home','door','water','hist'], admin:['home','door','water','hist','admin','lab']};
+let N = null, nFilter = 'all', LAB = null, labOpen = {}, labBusy = false;
 let page = location.hash.slice(1) || 'home', filter = 'all', canOpen = true, canAdmin = true, fast = 0;
 let S = null, W = null, H = [], lastSeen = +(localStorage.getItem('seen') || 0), hTimer = 0;
 const pref = k => localStorage.getItem(k) === '1';
@@ -606,7 +654,7 @@ const ROLE_VI = {admin:'Quản trị', member:'Thành viên', guest:'Khách'};
 
 /* ---------- màn hình ---------- */
 async function showLogin(m){
-  ['p-home','p-door','p-water','p-hist','p-admin'].forEach(i => $(i).classList.add('hide'));
+  ['p-home','p-door','p-water','p-hist','p-admin','p-lab'].forEach(i => $(i).classList.add('hide'));
   $('nav').classList.add('hide'); $('hdr').classList.add('hide'); $('login').classList.remove('hide'); sheet(false);
   S = W = A = null; H = [];
   $('loginMsg').textContent = m || '';
@@ -626,6 +674,7 @@ function showApp(){
   const ok = PAGES[ME.role] || PAGES.guest;
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('hide', !ok.includes(b.dataset.p)));
   $('nav').classList.toggle('hide', ok.length < 2);
+  $('openNotif').classList.toggle('hide', ME.role === 'guest');
   $('meAv').textContent = (ME.name || '?').trim().charAt(0).toUpperCase(); $('meName').textContent = ME.name;
   $('meRole').textContent = ROLE_VI[ME.role] + ' · ' + ME.username + (ME.valid_until ? ' · hết hạn ' + new Date(ME.valid_until*1000).toLocaleString('vi-VN') : '');
   go(ok.includes(page) ? page : ok[0]); refreshAll(true); if (ME.role !== 'guest') loadScenarios();
@@ -633,9 +682,9 @@ function showApp(){
 function go(p){
   if (ME && !(PAGES[ME.role] || []).includes(p)) p = (PAGES[ME.role] || ['door'])[0];
   page = p; history.replaceState(null, '', '#' + p);
-  ['home','door','water','hist','admin'].forEach(x => $('p-'+x).classList.toggle('hide', x !== p));
-  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('sel', b.dataset.p === p));
-  window.scrollTo({top:0}); render(); if (p === 'admin') loadAdmin();
+  ['home','door','water','hist','admin','lab'].forEach(x => $('p-'+x).classList.toggle('hide', x !== p));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('sel', b.dataset.p === (p === 'lab' ? 'admin' : p)));
+  window.scrollTo({top:0}); render(); if (p === 'admin') loadAdmin(); if (p === 'lab') loadLab();
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
 
@@ -693,7 +742,11 @@ function render(){
   if (page === 'water') renderWater();
   if (page === 'hist') renderHist();
   if (page === 'admin') renderAdmin();
+  if (page === 'lab' && !LAB) loadLab();
   $('connInfo').textContent = S.remote ? 'Từ xa qua HTTPS (cloudflared)' : 'Trong mạng nội bộ';
+  const nc = S.notif_unread || 0;
+  $('nCnt').classList.toggle('hide', !nc); $('nCnt').textContent = nc > 99 ? '99+' : nc; $('nCnt').classList.toggle('al', (S.notif_alerts || 0) > 0);
+  if ($('nsheet').classList.contains('show') && N && nc) loadNotif(false);
 }
 
 function renderHome(lockOn, doorOpen, wl){
@@ -881,6 +934,84 @@ async function loadScenarios(){
   }catch(e){}
 }
 
+/* ---------- thông báo ---------- */
+function agoTs(ts){ const s = Date.now()/1000 - ts; return s < 60 ? 'vừa xong' : s < 3600 ? Math.round(s/60) + ' phút trước' : s < 86400 ? Math.round(s/3600) + ' giờ trước' : dayLabel(ts) + ' ' + hm(ts); }
+async function loadNotif(markRead){
+  try{
+    N = await (await api('/api/notifications')).json();
+    renderNotif();
+    if (markRead && N.items.length){ await postJ('/api/notifications/read', {ts: N.items[0].ts}); if (S){ S.notif_unread = 0; S.notif_alerts = 0; render(); } }
+  }catch(e){}
+}
+function renderNotif(){
+  if (!N) return;
+  const it = N.items.filter(x => nFilter === 'all' || x.level === nFilter);
+  $('nlist').innerHTML = it.length ? it.map(e => {
+    const k = e.kind === 'open' ? 'open' : e.kind;
+    const src = `<span class="src" style="color:var(${e.src==='water'?'--water':'--acc'})">${IC[e.src==='water'?'water':'lock']}</span>`;
+    return `<div class="ev ${k}${e.unread ? ' unread' : ''}"><div class="b">${IC[k] || IC.info}${src}</div><div class="tx">${esc(vi(e.text))}${e.count > 1 ? `<span class="x">×${e.count}</span>` : ''}<div class="sub" style="font-size:12px">${agoTs(e.ts)}${e.count > 1 ? ' · từ ' + hm(e.first_ts) : ''}</div></div></div>`;
+  }).join('') : '<div class="empty">Không có thông báo nào</div>';
+  $('nHint').classList.toggle('hide', pref('notif'));
+}
+function nsheet(show){ $('nsheet').classList.toggle('show', show); $('scrim').classList.toggle('show', show); }
+$('openNotif').onclick = () => { nsheet(true); loadNotif(true); };
+$('nClose').onclick = () => nsheet(false);
+document.querySelectorAll('#nchips .chip').forEach(c => c.onclick = () => { nFilter = c.dataset.k; document.querySelectorAll('#nchips .chip').forEach(x => x.classList.toggle('sel', x === c)); renderNotif(); });
+
+/* ---------- lab mô phỏng ---------- */
+async function loadLab(){
+  try{ LAB = await (await api('/api/admin/lab')).json(); renderLab(); }catch(e){}
+}
+function labHw(s){
+  return `<div class="hw"><span class="lcd">${esc((s.lcd[0]||'').padEnd(16).slice(0,16))}\n${esc((s.lcd[1]||'').padEnd(16).slice(0,16))}</span>` +
+    `<span class="hwb ${s.relay ? 'on' : ''}">RELAY ${s.relay ? 'MỞ' : 'ĐÓNG'}</span><span class="hwb ${s.siren ? 'al' : ''}">CÒI: ${esc(s.siren_vi)}</span></div>`;
+}
+function renderLab(){
+  if (!LAB) return;
+  const last = LAB.last || {}, res = Object.values(last);
+  const done = LAB.scenarios.filter(s => last[s.id]), ok = done.filter(s => last[s.id].passed).length;
+  $('labScore').textContent = done.length ? `${ok}/${LAB.scenarios.length}` : '–';
+  $('labScore').style.color = !done.length ? '' : ok === LAB.scenarios.length ? 'var(--ok)' : 'var(--bad)';
+  $('labWhen').textContent = done.length ? (ok === done.length ? 'kịch bản đạt' : `${done.length - ok} kịch bản HỎNG`) + (done.length < LAB.scenarios.length ? ` · ${LAB.scenarios.length - done.length} chưa chạy` : '') : 'chưa chạy lần nào';
+  $('labBadge').textContent = done.length ? `${ok}/${LAB.scenarios.length} ĐẠT` : 'CHƯA CHẠY';
+  $('labBadge').className = 'badge ' + (!done.length ? 'b-off' : ok === LAB.scenarios.length ? 'b-on' : 'r-off');
+  $('labAll').disabled = labBusy || !canAdmin;
+  let html = '', grp = '';
+  for (const s of LAB.scenarios){
+    if (s.group !== grp){ html += `<div class="lgrp">${esc(s.group)}</div>`; grp = s.group; }
+    const r = last[s.id];
+    const badge = labBusy === s.id || labBusy === 'all' && !r ? '<span class="badge b-off">ĐANG CHẠY…</span>' : !r ? '<span class="badge b-off">CHƯA CHẠY</span>' : r.passed ? '<span class="badge b-on">ĐẠT</span>' : '<span class="badge r-off">HỎNG</span>';
+    html += `<div class="lrow"><div class="urow" data-l="${s.id}"><div class="av fp" style="${r ? (r.passed ? 'background:rgba(46,204,113,.16);color:var(--ok)' : 'background:rgba(255,84,104,.16);color:var(--bad)') : ''}">${r ? (r.passed ? '✓' : '✗') : '·'}</div>` +
+      `<div class="mt"><b>${esc(s.name)} ${badge}</b><span class="sub">${esc(s.desc)}</span></div><div class="acts2"><button class="btn ghost mini" data-run="${s.id}"${labBusy || !canAdmin ? ' disabled' : ''}>Chạy</button></div></div>`;
+    if (r && labOpen[s.id]){
+      html += '<div class="det">' + r.steps.map(st => {
+        const k = st.kind === 'do' ? 'do' : st.ok ? 'ok' : 'bad', sym = st.kind === 'do' ? '›' : st.ok ? '✓' : '✗';
+        return `<div class="lstep"><div class="k ${k}">${sym}</div><div class="bd">${esc(st.text)}${st.kind === 'check' && st.got != null ? `<div class="got">thực tế: ${esc(st.got)}</div>` : ''}${labHw(st)}</div></div>`;
+      }).join('') + `<div class="sub" style="margin-top:6px">${r.checks} kiểm tra · ${r.ms} ms</div></div>`;
+    }
+    html += '</div>';
+  }
+  $('labList').innerHTML = html;
+}
+async function labRun(id){
+  labBusy = id; if (id === 'all') LAB.last = {}; renderLab();
+  try{
+    const r = await postJ('/api/admin/lab/run', {id});
+    if (!r.ok){ toast(await r.text(), true); }
+    else {
+      const d = await r.json();
+      if (id === 'all'){ d.results.forEach(x => { LAB.last[x.id] = x; if (!x.passed) labOpen[x.id] = true; }); toast(`${d.passed}/${d.total} kịch bản đạt`, d.passed !== d.total); }
+      else { LAB.last[id] = d; labOpen[id] = true; toast(d.passed ? 'ĐẠT' : 'HỎNG: ' + d.failed + ' kiểm tra sai', !d.passed); }
+    }
+  }catch(e){}
+  labBusy = false; renderLab();
+}
+$('labAll').onclick = () => labRun('all');
+$('labList').onclick = e => {
+  const b = e.target.closest('[data-run]'); if (b){ e.stopPropagation(); return labRun(b.dataset.run); }
+  const r = e.target.closest('[data-l]'); if (r && LAB.last[r.dataset.l]){ labOpen[r.dataset.l] = !labOpen[r.dataset.l]; renderLab(); }
+};
+
 /* ---------- quản trị ---------- */
 const jobActive = () => !!(A && A.job && (A.job.state === 'queued' || A.job.state === 'running'));
 async function loadAdmin(){
@@ -894,6 +1025,7 @@ async function loadAdmin(){
       else if (j.state === 'failed') toast(j.msg, true);
     }
     lastJob = j; if (jobActive()) fast = Date.now() + 3000;
+    if (!LAB) api('/api/admin/lab').then(r => r.json()).then(d => { LAB = d; renderLab(); }).catch(() => {});
     renderAdmin();
   }catch(e){}
 }
@@ -1023,7 +1155,7 @@ $('sessAll').onclick = async () => { await act('/api/auth/sessions/revoke', {all
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
 document.querySelectorAll('#chips .chip').forEach(c => c.onclick = () => { filter = c.dataset.k; document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('sel', x === c)); renderHist(); });
 function sheet(show){ $('sheet').classList.toggle('show', show); $('scrim').classList.toggle('show', show); }
-$('openSet').onclick = () => { sheet(true); loadSessions(); }; $('scrim').onclick = () => sheet(false);
+$('openSet').onclick = () => { sheet(true); loadSessions(); }; $('scrim').onclick = () => { sheet(false); nsheet(false); };
 $('logout').onclick = async () => { try{ await post('/api/auth/logout'); }catch(e){} ME = null; showLogin('Đã đăng xuất'); };
 function syncSw(){ $('swNotif').classList.toggle('on', pref('notif')); $('swVib').classList.toggle('on', localStorage.getItem('vib') === null || pref('vib')); }
 $('swNotif').onclick = async () => {

@@ -23,12 +23,12 @@ const int BUZZER_PIN = 19;
 const bool BUZZER_ENABLED = false;   // false = tam tat coi cho tieng bip thuong (chi dung den LED)
 const bool ALARM_BUZZER = true;      // coi BAO DONG dung chung (nuoc / dot nhap / thu) van keu du tat bip thuong
 const unsigned long ALARM_STALE_MS = 5000;   // mat lien lac host qua lau -> tu tat coi
-const char* FW_VERSION = "combo-2.1";
+const char* FW_VERSION = "combo-2.2";
 
 const bool RELAY_ACTIVE_LOW = true;
 const unsigned long OPEN_TIME_MS = 3000;
 const unsigned long POLL_MS = 400;
-const int CONFIDENCE_MIN = 60;
+const int CONFIDENCE_MIN = 50;   // AS608 da tu loc khop; nguong nay chi chan khop qua yeu
 const int MAX_FAILS = 3;
 
 LiquidCrystal_I2C lcd(0x27, 16, 2);
@@ -202,10 +202,12 @@ void onMatch(int id, int conf) {
   }
 }
 
-void onNoMatch() {
+// id > 0: cam bien thay gan khop nhung do tin cay < CONFIDENCE_MIN -> bao ro cho hub
+void onNoMatch(int id = 0, int conf = 0) {
   failCount++;
-  show("Khong hop le", "Lan " + String(failCount) + "/" + String(MAX_FAILS), 1500);
-  sendScan(false, 0, 0);
+  if (id > 0) show("Gan khop ID " + String(id), "Tin cay thap " + String(conf), 1500);
+  else show("Khong hop le", "Lan " + String(failCount) + "/" + String(MAX_FAILS), 1500);
+  sendScan(false, id, conf);
   blinkLed(3);
   beep(500);
   if (failCount >= MAX_FAILS) {
@@ -221,7 +223,9 @@ void checkFinger() {
   uint8_t p = finger.fingerSearch();
   if (p == FINGERPRINT_OK && finger.confidence >= CONFIDENCE_MIN) {
     onMatch(finger.fingerID, finger.confidence);
-  } else if (p == FINGERPRINT_NOTFOUND || p == FINGERPRINT_OK) {
+  } else if (p == FINGERPRINT_OK) {
+    onNoMatch(finger.fingerID, finger.confidence);
+  } else if (p == FINGERPRINT_NOTFOUND) {
     onNoMatch();
   }
 }

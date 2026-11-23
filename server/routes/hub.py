@@ -39,7 +39,7 @@ _blocked: Dict[str, float] = {}
 DEVICE_PATHS = {"/scan", "/poll", "/ack", "/job"}
 LAN_ONLY = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
 PUBLIC_API = {"/api/auth/state", "/api/auth/login", "/api/auth/setup"}
-SELF_POST = {"/api/auth/logout", "/api/auth/password", "/api/auth/sessions/revoke"}
+SELF_POST = {"/api/auth/logout", "/api/auth/password", "/api/auth/sessions/revoke", "/api/notifications/read"}
 GUEST_GET = {"/api/lock/status", "/api/auth/me", "/api/auth/sessions"}
 CONTROL_POST = {"/api/lock/open", "/api/actuators/valve", "/api/actuators/alarm",
                 "/api/water/valve", "/api/water/alarm", "/api/siren/mute"}
@@ -329,12 +329,34 @@ async def lock_status(request: Request):
                "siren": svc.siren_status(), "me": u, "my_fingers": acc.fingers_of(u["id"])})
     if u["role"] == "guest":
         st["events"], st["today"] = [], {}
+    else:
+        n = svc.notifications(u["id"], request.state.user["notif_seen"], limit=1)
+        st["notif_unread"], st["notif_alerts"] = n["unread"], n["unread_alerts"]
     return st
+
+
+# ---------------- thong bao ----------------
+@router.get("/api/notifications")
+async def notifications(request: Request):
+    u = request.state.user
+    return svc.notifications(u["id"], u["notif_seen"])
+
+
+@router.post("/api/notifications/read")
+async def notifications_read(request: Request):
+    d = await body_json(request)
+    try:
+        ts = float(d.get("ts") or time.time())
+    except (TypeError, ValueError):
+        ts = time.time()
+    acc.set_notif_seen(request.state.user["id"], min(ts, time.time()))
+    return {"ok": True}
 
 
 @router.post("/api/lock/open")
 async def lock_open(request: Request):
-    svc.queue_open(who(request).replace(", từ xa", ", từ xa qua app").replace(", trong nhà", ", app trong nhà"))
+    svc.queue_open(who(request).replace(", từ xa", ", từ xa qua app").replace(", trong nhà", ", app trong nhà"),
+                   uid=request.state.user["id"])
     return PlainTextResponse("queued")
 
 
@@ -492,6 +514,37 @@ async def admin_finger_job():
 @router.post("/api/admin/fingers/job/cancel")
 async def admin_finger_job_cancel():
     return {"cancelled": svc.cancel_job()}
+
+
+# ---------------- quan tri: lab mo phong (nha ao rieng, khong cham thiet bi that) ----------------
+_lab_last: Dict[str, Any] = {}
+
+
+@router.get("/api/admin/lab")
+async def admin_lab():
+    from lock import lab
+    return {"scenarios": lab.list_scenarios(), "last": _lab_last}
+
+
+@router.post("/api/admin/lab/run")
+async def admin_lab_run(request: Request):
+    from starlette.concurrency import run_in_threadpool
+    from lock import lab
+    d = await body_json(request)
+    sid = str(d.get("id") or "all")
+    if sid == "all":
+        out = await run_in_threadpool(lab.run_all)
+        for r in out["results"]:
+            _lab_last[r["id"]] = r
+        svc.log(f"{request.state.user['name']} chạy lab mô phỏng: {out['passed']}/{out['total']} kịch bản đạt",
+                "info" if out["passed"] == out["total"] else "warn")
+        return out
+    try:
+        r = await run_in_threadpool(lab.run, sid)
+    except KeyError:
+        return err("Không có kịch bản này", 404)
+    _lab_last[sid] = r
+    return r
 
 
 # ---------------- quan tri: thiet bi + he thong ----------------

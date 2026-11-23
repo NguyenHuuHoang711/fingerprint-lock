@@ -45,7 +45,7 @@ def hmac_hex(key: bytes, msg: str) -> str:
 
 
 class LockService:
-    def __init__(self, cfg_path: str = None, events_path: str = None, accounts=None):
+    def __init__(self, cfg_path: str = None, events_path: str = None, accounts=None, quiet: bool = False):
         self.cfg_path = cfg_path or config.HUB_CONFIG_PATH
         self.events_path = events_path or config.EVENTS_PATH
         self.cfg = json.load(open(self.cfg_path, encoding="utf-8"))
@@ -56,6 +56,7 @@ class LockService:
         self.open_via_tunnel = self.cfg.get("allow_open_via_tunnel", True)
         self.admin_via_tunnel = self.cfg.get("allow_admin_via_tunnel", False)
         self.accounts = accounts
+        self.quiet = quiet
         self.lock = threading.Lock()
         self.last_ctr, self.cmd, self.next_cmd = -1, None, 1
         self.last_poll = self.last_scan = self.last_open = 0.0
@@ -79,23 +80,43 @@ class LockService:
             for ln in open(self.events_path, encoding="utf-8").read().splitlines()[-MAX_MEM:]:
                 e = json.loads(ln)
                 self.events.append({"ts": e["ts"], "kind": e.get("kind", "info"), "text": e["text"],
-                                    "src": e.get("src", "lock")})
+                                    "src": e.get("src", "lock"), "uid": e.get("uid")})
         except Exception as ex:
             print("Khong doc duoc lich su cu:", ex)
 
-    def log(self, text: str, kind: str = "info", src: str = "lock"):
-        ev = {"ts": time.time(), "kind": kind, "text": text, "src": src}
+    def log(self, text: str, kind: str = "info", src: str = "lock", uid=None):
+        ev = {"ts": time.time(), "kind": kind, "text": text, "src": src, "uid": uid}
         with self.lock:
             self.events.append(ev)
             self.events = self.events[-MAX_MEM:]
         os.makedirs(os.path.dirname(self.events_path), exist_ok=True)
         with open(self.events_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(ev, ensure_ascii=False) + "\n")
-        print(f"[{time.strftime('%H:%M:%S')}] ({src}/{kind}) {text}", flush=True)
+        if not self.quiet:
+            print(f"[{time.strftime('%H:%M:%S')}] ({src}/{kind}) {text}", flush=True)
 
     def history(self, n: int):
         with self.lock:
             return list(self.events[-n:])
+
+    def notifications(self, uid=None, seen: float = 0.0, limit: int = 60):
+        """Su kien dang bao: canh bao/sai/mo cua (tru viec chinh nguoi do lam), gop cac tin giong nhau lien tiep."""
+        with self.lock:
+            evs = [e for e in self.events if e["kind"] in ("warn", "fail", "open") and (uid is None or e.get("uid") != uid)]
+        out = []
+        for e in reversed(evs):
+            last = out[-1] if out else None
+            if last and last["text"] == e["text"] and last["kind"] == e["kind"] and last["first_ts"] - e["ts"] < 600:
+                last["count"] += 1
+                last["first_ts"] = e["ts"]
+                continue
+            if len(out) >= limit:
+                break
+            out.append({"ts": e["ts"], "first_ts": e["ts"], "kind": e["kind"], "src": e["src"], "text": e["text"],
+                        "count": 1, "unread": e["ts"] > seen, "level": "door" if e["kind"] == "open" else "alert"})
+        unread = sum(1 for e in evs if e["ts"] > seen)
+        alerts = sum(1 for e in evs if e["ts"] > seen and e["kind"] != "open")
+        return {"items": out, "unread": unread, "unread_alerts": alerts}
 
     # ---------- coi ----------
     def alarm_code(self) -> int:
@@ -141,12 +162,12 @@ class LockService:
                 "intrusion_left": max(0, round(self.intrusion_until - time.time()))}
 
     # ---------- mo cua ----------
-    def queue_open(self, who: str) -> int:
+    def queue_open(self, who: str, uid=None) -> int:
         with self.lock:
             cid = self.next_cmd
             self.next_cmd += 1
             self.cmd = {"id": cid, "expires": time.time() + CMD_TTL}
-        self.log(f"Mở cửa: {who}", "open")
+        self.log(f"Mở cửa: {who}", "open", uid=uid)
         return cid
 
     def status(self):
@@ -279,7 +300,12 @@ class LockService:
             self.log(f"Đầu đọc tự đồng bộ lại bộ đếm ({ctr} ≤ {last})")
             return 409, f"replay {last}"
         if ok != "1":
-            self.log("Vân tay không khớp", "fail")
+            if fid > 0:                       # firmware 2.2+: khop nhung do tin cay duoi nguong cua board
+                _, owner, _ = self._finger_allowed(fid)
+                self.log(f"Vân tay gần khớp ID {fid}" + (f" · {owner}" if owner else "") +
+                         f" nhưng độ tin cậy thấp ({conf}), không mở", "fail")
+            else:
+                self.log("Vân tay không khớp", "fail")
             self._note_fail()
             return 200, "denied"
         allowed, owner, why = self._finger_allowed(fid)

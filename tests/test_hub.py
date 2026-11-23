@@ -351,3 +351,53 @@ def test_enroll_never_overwrites_unknown_sensor_slot(lan):
     j = lan.get("/api/admin/fingers/job").json()["job"]
     assert j["state"] == "failed" and "đã có vân tay cũ" in j["msg"]
     assert lan.get("/api/admin/fingers").json()["next_free"] != first
+
+
+# ---------------- tin cay thap, thong bao, lab ----------------
+def test_low_confidence_is_reported_with_id(lan):
+    ctr = nxt()
+    r = lan.post("/scan", data={"ok": "0", "id": 3, "conf": 41, "ctr": ctr, "sig": H(KA, f"scan|0|3|41|{ctr}")})
+    assert r.text == "denied"
+    ev = lan.get("/api/history?n=1").json()["events"][-1]
+    assert "gần khớp ID 3" in ev["text"] and "(41)" in ev["text"]
+
+
+def test_notifications_unread_and_own_actions_excluded(lan, login):
+    make_user(lan, "noti")
+    with client_at("192.168.1.91") as m:
+        login(m, "noti", "pass-noti-1")
+        m.post("/api/notifications/read", json={})
+        assert m.get("/api/lock/status").json()["notif_unread"] == 0
+        scan(lan, False, 0)
+        scan(lan, False, 0)
+        m.post("/api/lock/open")                                  # viec cua chinh minh: khong bao
+        lan.post("/api/lock/open")                                # nguoi khac mo cua: co bao
+        st = m.get("/api/lock/status").json()
+        assert st["notif_unread"] == 3 and st["notif_alerts"] == 2
+        items = m.get("/api/notifications").json()["items"]
+        assert items[0]["kind"] == "open" and "Quản trị" in items[0]["text"]
+        assert items[1]["text"] == "Vân tay không khớp" and items[1]["count"] == 2   # gop tin giong nhau
+        assert m.post("/api/notifications/read", json={"ts": items[0]["ts"]}).status_code == 200
+        assert m.get("/api/lock/status").json()["notif_unread"] == 0
+        poll(lan)
+
+
+def test_lab_runs_isolated_and_all_pass(lan):
+    before = (nat.svc.last_ctr, len(nat.acc.list_users()), nat.svc.cmd)
+    lst = lan.get("/api/admin/lab").json()["scenarios"]
+    assert len(lst) >= 15
+    one = lan.post("/api/admin/lab/run", json={"id": "enroll_app"}).json()
+    assert one["passed"] and one["steps"][0]["lcd"]
+    out = lan.post("/api/admin/lab/run", json={"id": "all"}).json()
+    assert out["passed"] == out["total"], [r["id"] for r in out["results"] if not r["passed"]]
+    after = (nat.svc.last_ctr, len(nat.acc.list_users()), nat.svc.cmd)
+    assert before == after                                       # khong cham hub that
+    assert lan.post("/api/admin/lab/run", json={"id": "khong-co"}).status_code == 404
+
+
+def test_lab_blocked_for_members_and_tunnel(lan, local, login):
+    make_user(lan, "labm")
+    with client_at("192.168.1.92") as m:
+        login(m, "labm", "pass-labm-1")
+        assert m.post("/api/admin/lab/run", json={"id": "unknown"}).status_code == 403
+    assert local.post("/api/admin/lab/run", json={"id": "unknown"}, headers=TUN).status_code == 403

@@ -109,6 +109,16 @@ Hub tự chọn ô trống trên cảm biến. Nếu ô đó đã có vân tay c
 
 Cách cũ (firmware cũ, hoặc không có app): Serial Monitor 115200, gõ `e3` rồi làm theo LCD, sau đó vào **Quản trị → Gán ID đã đăng ký sẵn**. Lệnh khác: `d3` (xóa), `c` (đếm), `x` rồi `xx` (xóa hết).
 
+## Thông báo
+
+Chuông trên thanh đầu app hiện số tin chưa đọc (đỏ nếu có cảnh báo): vân tay sai, nghi đột nhập, nước bất thường, ai mở cửa. Tin giống nhau liên tiếp được gộp (×3), việc do chính bạn làm không bị báo lại. Đã đọc thì đánh dấu theo **tài khoản**, nên mọi máy của bạn cùng hết số. Muốn điện thoại tự hiện thông báo khi app đang mở nền: Cài đặt → **Thông báo trên máy** (cần đường HTTPS).
+
+## Lab mô phỏng
+
+**Quản trị → Lab mô phỏng → Chạy tất cả.** Mỗi kịch bản chạy trong một **nhà ảo riêng** (khóa bí mật mới, tài khoản ảo, database tạm, board cửa ảo nói đúng giao thức firmware), nên **không đụng** board, relay, còi hay dữ liệu thật. Bấm vào một kịch bản để xem từng bước, màn LCD ảo, relay, còi và kết quả ĐẠT/HỎNG.
+
+Có 18 kịch bản: mở cửa đúng/sai, khớp nhưng tin cậy thấp, tài khoản bị khóa, khách hết hạn, đột nhập, phát lại tin cũ, giả mạo chữ ký, lệnh mở quá hạn, thêm/xóa vân tay từ app (kể cả không đặt tay, ô đã có vân tay cũ, board mất mạng), firmware cũ, rò điện → khóa van + còi cửa, nhiễm bẩn → giữ mẫu, ưu tiên còi, phân quyền. Sửa code xong nên chạy lab để chắc không làm hỏng gì. Code: `lock/lab.py`.
+
 ## Bảo mật
 
 - Mọi `/api/*` cần **đăng nhập**. Mật khẩu băm `scrypt`; phiên là cookie `HttpOnly`, `SameSite=Strict` (cookie `Secure` khi đi qua HTTPS), hết hạn sau 30 ngày không dùng. POST cần header `X-Nat: 1` (chống CSRF).
@@ -129,6 +139,7 @@ Cách cũ (firmware cũ, hoặc không có app): Serial Monitor 115200, gõ `e3`
 |---|---|
 | LCD báo `Mat ket noi host` | Sai `HOST_IP` (máy server đổi IP?), server chưa chạy, tường lửa chặn 8088 |
 | Board không vào WiFi | WiFi 5GHz: ESP32 chỉ dùng **2.4GHz** |
+| Quét vân tay toàn báo sai | Xem **Lịch sử**: "gần khớp ID x, tin cậy thấp" nghĩa là đặt lệch/ngón khô, đặt phẳng và phủ kín mặt kính; "không khớp" nghĩa là cảm biến không tìm thấy, thêm lại ngón đó. Ngưỡng ở `CONFIDENCE_MIN` trong firmware |
 | Nút **Thêm vân tay mới** bị mờ | Board offline hoặc firmware cũ chưa báo phiên bản. Nạp `esp32_combo` mới |
 | Thẻ còi báo "BOARD CHƯA CÓ CÒI" | Board đang chạy firmware cũ (không hỏi `v=2`). Nạp lại firmware mới |
 | LCD trống | Chỉnh biến trở tương phản; kiểm tra địa chỉ `0x27` hay `0x3F` |
