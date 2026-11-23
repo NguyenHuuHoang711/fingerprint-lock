@@ -1,0 +1,6 @@
+{
+  "name": "ADS1115",
+  "author": "Nha An Toan",
+  "pins": ["ADDR", "ALRT", "GND", "VCC", "SCL", "SDA", "A0", "A1", "A2", "A3"],
+  "controls": []
+}

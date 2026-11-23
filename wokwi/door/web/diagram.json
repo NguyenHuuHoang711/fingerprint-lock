@@ -1,0 +1,443 @@
+{
+  "version": 1,
+  "author": "Nha An Toan",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd",
+      "top": 0,
+      "left": 620,
+      "attrs": {
+        "pins": "i2c",
+        "i2cAddress": "0x27"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnA",
+      "top": 0,
+      "left": -290,
+      "attrs": {
+        "color": "green",
+        "label": "Ngon A (chu nha)",
+        "key": "a"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnB",
+      "top": 65,
+      "left": -290,
+      "attrs": {
+        "color": "blue",
+        "label": "Ngon B (thanh vien)",
+        "key": "b"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnX",
+      "top": 130,
+      "left": -290,
+      "attrs": {
+        "color": "red",
+        "label": "Ngon la",
+        "key": "x"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnL",
+      "top": 230,
+      "left": -290,
+      "attrs": {
+        "color": "yellow",
+        "label": "Cong tac den",
+        "key": "l"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnW",
+      "top": 295,
+      "left": -290,
+      "attrs": {
+        "color": "white",
+        "label": "Thu: nuoc ban",
+        "key": "w"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay",
+      "top": 10,
+      "left": 200,
+      "attrs": {
+        "transistor": "pnp"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledDoor",
+      "top": -10,
+      "left": 420,
+      "attrs": {
+        "color": "red",
+        "label": "CHOT CUA MO"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 45,
+      "left": 340,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledLight",
+      "top": 110,
+      "left": 420,
+      "attrs": {
+        "color": "yellow",
+        "label": "DEN TRONG NHA"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 165,
+      "left": 340,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledLock",
+      "top": 220,
+      "left": 420,
+      "attrs": {
+        "color": "green",
+        "label": "LED NHAN (GPIO23)"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r3",
+      "top": 275,
+      "left": 340,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledSend",
+      "top": 220,
+      "left": 520,
+      "attrs": {
+        "color": "blue",
+        "label": "LED GUI (GPIO18)"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r4",
+      "top": 300,
+      "left": 440,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz",
+      "top": 230,
+      "left": 190,
+      "attrs": {
+        "volume": "0.2"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lTitle",
+      "top": -75,
+      "left": -290,
+      "attrs": {
+        "text": "MẠCH KHÓA CỬA VÂN TAY + ĐÈN TRONG NHÀ (theo board thật)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lFp",
+      "top": -30,
+      "left": -290,
+      "attrs": {
+        "text": "Nút bấm thay cảm biến vân tay AS608"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lSim",
+      "top": 205,
+      "left": -290,
+      "attrs": {
+        "text": "Nút thử của hub giả lập (bản web)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lRelay",
+      "top": -20,
+      "left": 190,
+      "attrs": {
+        "text": "Relay khóa cửa (GPIO26)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lLight",
+      "top": 95,
+      "left": 190,
+      "attrs": {
+        "text": "Đèn trong nhà: PWM GPIO27, 0/40/100%"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lBz",
+      "top": 330,
+      "left": 170,
+      "attrs": {
+        "text": "Còi báo động chung (GPIO19)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lLcd",
+      "top": -30,
+      "left": 620,
+      "attrs": {
+        "text": "LCD 1602 I2C 0x27"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "lcd:SDA",
+      "esp:21",
+      "blue",
+      []
+    ],
+    [
+      "lcd:SCL",
+      "esp:22",
+      "purple",
+      []
+    ],
+    [
+      "lcd:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "lcd:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "relay:IN",
+      "esp:26",
+      "orange",
+      []
+    ],
+    [
+      "relay:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relay:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "relay:COM",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relay:NO",
+      "r1:1",
+      "red",
+      []
+    ],
+    [
+      "r1:2",
+      "ledDoor:A",
+      "red",
+      []
+    ],
+    [
+      "ledDoor:C",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "esp:27",
+      "r2:1",
+      "yellow",
+      []
+    ],
+    [
+      "r2:2",
+      "ledLight:A",
+      "yellow",
+      []
+    ],
+    [
+      "ledLight:C",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "esp:23",
+      "r3:1",
+      "green",
+      []
+    ],
+    [
+      "r3:2",
+      "ledLock:A",
+      "green",
+      []
+    ],
+    [
+      "ledLock:C",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "esp:18",
+      "r4:1",
+      "blue",
+      []
+    ],
+    [
+      "r4:2",
+      "ledSend:A",
+      "blue",
+      []
+    ],
+    [
+      "ledSend:C",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "bz:2",
+      "esp:19",
+      "magenta",
+      []
+    ],
+    [
+      "bz:1",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "btnA:1.r",
+      "esp:32",
+      "green",
+      []
+    ],
+    [
+      "btnA:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnB:1.r",
+      "esp:33",
+      "green",
+      []
+    ],
+    [
+      "btnB:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnX:1.r",
+      "esp:25",
+      "green",
+      []
+    ],
+    [
+      "btnX:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnL:1.r",
+      "esp:14",
+      "green",
+      []
+    ],
+    [
+      "btnL:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnW:1.r",
+      "esp:13",
+      "green",
+      []
+    ],
+    [
+      "btnW:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

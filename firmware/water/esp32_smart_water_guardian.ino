@@ -11,6 +11,10 @@
  *  - Relay 1: Solenoid Water Valve (GPIO 26)
  *  - Relay 2: Solenoid Sample Preservation Vial (GPIO 27)
  *  - Buzzer Siren (GPIO 25)
+ *  - ORP probe transmitter (GPIO 33), Free-chlorine transmitter (GPIO 36/VP), NH4+ ISE transmitter (GPIO 39/VN)
+ *  - ADS1115 16-bit I2C ADC @0x48 (SDA 21, SCL 22): A0 = NO3- ISE, A1 = UV254 absorbance
+ *    (ESP32 chi co 6 chan ADC1 dung duoc khi bat WiFi -> 2 kenh con lai qua ADC ngoai)
+ *  => du 10 chi so nuoc (pH, EC, TDS, do duc, ORP, clo du, nhiet do, NH4+, NO3-, UV254) + ro dien
  * 
  * MQTT Topics:
  *  - Publish Telemetry: "water/telemetry"
@@ -24,13 +28,38 @@
 #include <ArduinoJson.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#include <Wire.h>
+#include <Adafruit_ADS1X15.h>
 
-// Wi-Fi & MQTT Configuration
-const char* WIFI_SSID = "YOUR_WIFI_SSID";
-const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
-const char* MQTT_SERVER = "192.168.1.100"; // IP address of Smart Water Guardian Server
+// Wi-Fi & MQTT: dat trong secrets.h (khong dua len git). Broker Mosquitto bat buoc dang nhap:
+// tai khoan "water-01", mat khau trong data/mqtt/creds.json cua hub; ACL chi cho ghi water/telemetry,
+// water/status/#, doc water/cmd/#.
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+#ifndef WIFI_SSID
+#define WIFI_SSID "YOUR_WIFI_SSID"
+#define WIFI_PASS "YOUR_WIFI_PASSWORD"
+#endif
+#ifndef MQTT_HOST
+#define MQTT_HOST "192.168.1.100"          // IP may chay hub + broker
+#endif
+#ifndef MQTT_PASS
+#define MQTT_PASS "doi-trong-secrets-h"
+#endif
+// Mo phong Wokwi (wokwi/water): WiFi Wokwi-GUEST, may that = host.wokwi.internal; bien tro thay cam bien analog
+#ifdef WOKWI
+#undef WIFI_SSID
+#undef WIFI_PASS
+#undef MQTT_HOST
+#define WIFI_SSID "Wokwi-GUEST"
+#define WIFI_PASS ""
+#define MQTT_HOST "host.wokwi.internal"
+#endif
+const char* MQTT_SERVER = MQTT_HOST;
 const int   MQTT_PORT = 1883;
-const char* DEVICE_ID = "esp32-water-guardian-01";
+const char* MQTT_USER = "water-01";
+const char* DEVICE_ID = "water-guardian-node-01";
 
 // Pin Definitions
 #define PIN_PH               34
@@ -41,12 +70,19 @@ const char* DEVICE_ID = "esp32-water-guardian-01";
 #define PIN_RELAY_VALVE      26
 #define PIN_RELAY_SAMPLE     27
 #define PIN_BUZZER           25
+#define PIN_ORP              33
+#define PIN_CHLORINE         36   // VP, ADC1_CH0
+#define PIN_NH4              39   // VN, ADC1_CH3
+#define ADS_CH_NO3           0
+#define ADS_CH_UV254         1
 
 // Sensors & Communication Objects
 OneWire oneWire(PIN_ONEWIRE_TEMP);
 DallasTemperature tempSensor(&oneWire);
 WiFiClient espClient;
 PubSubClient mqttClient(espClient);
+Adafruit_ADS1115 ads;
+bool adsOk = false;
 
 // Actuator States
 bool valveOpen = true;
@@ -64,6 +100,11 @@ float readTDS(float temperature);
 float readTurbidity();
 float readTemperature();
 bool  readElectricalLeak();
+float readORP();
+float readChlorine();
+float readNH4();
+float readNO3();
+float readUV254();
 void  publishTelemetry();
 
 void setup() {
@@ -76,6 +117,11 @@ void setup() {
   pinMode(PIN_RELAY_SAMPLE, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
   pinMode(PIN_LEAK_SENSOR, INPUT_PULLDOWN);
+  analogSetAttenuation(ADC_11db);          // ADC 0..3.3 V
+  Wire.begin(21, 22);
+  adsOk = ads.begin(0x48);
+  if (adsOk) ads.setGain(GAIN_ONE);        // +-4.096 V, 0.125 mV/bit
+  Serial.printf("[ADS1115] %s\n", adsOk ? "OK (NO3-, UV254)" : "KHONG THAY -> NO3-/UV254 bao OFFLINE");
 
   // Initial State: Valve OPEN (Relay active LOW or HIGH depending on module)
   digitalWrite(PIN_RELAY_VALVE, HIGH);
@@ -87,20 +133,15 @@ void setup() {
 
   // Setup Wi-Fi & MQTT
   setupWiFi();
+  espClient.setTimeout(2);                 // toi da 2 s moi lan noi broker (mac dinh co the chan lau)
+  mqttClient.setSocketTimeout(2);
   mqttClient.setServer(MQTT_SERVER, MQTT_PORT);
+  mqttClient.setBufferSize(2200);          // goi telemetry 11 chi so ~1.6 KB; mac dinh PubSubClient chi 256 byte -> mat goi
   mqttClient.setCallback(mqttCallback);
 }
 
 void loop() {
-  if (WiFi.status() != WL_CONNECTED) {
-    setupWiFi();
-  }
-  if (!mqttClient.connected()) {
-    reconnectMQTT();
-  }
-  mqttClient.loop();
-
-  // Fast check: Electrical Leakage Instant Shutoff
+  // 1) AN TOAN TRUOC: ro dien -> ngat van ngay, khong cho mang/broker
   if (readElectricalLeak()) {
     if (valveOpen) {
       digitalWrite(PIN_RELAY_VALVE, LOW); // Immediate Close
@@ -109,6 +150,27 @@ void loop() {
       alarmActive = true;
       Serial.println("[EMERGENCY] LOCAL ELECTRICAL LEAK DETECTED! Closed valve immediately!");
     }
+  }
+
+  // 2) Mang: khong chan vong lap. WiFi tu noi lai; broker thu lai gian dan 5 s -> 60 s,
+  //    moi lan thu toi da ~2 s (setTimeout), de vong lap van kiem tra ro dien lien tuc.
+  static unsigned long lastWifiTry = 0, lastMqttTry = 0, mqttBackoff = 5000;
+  if (WiFi.status() != WL_CONNECTED) {
+    if (millis() - lastWifiTry > 10000) { lastWifiTry = millis(); WiFi.reconnect(); }
+  } else if (!mqttClient.connected()) {
+#ifdef WOKWI_OFFLINE
+    // wokwi.com ban mien phi khong vao duoc broker trong nha -> chi chay mach + luat an toan tai cho
+    static bool told = false;
+    if (!told) { told = true; Serial.println("[MQTT] Mo phong web: khong co broker, chay luat an toan tai cho"); }
+    if (false)
+#endif
+    if (millis() - lastMqttTry > mqttBackoff) {
+      lastMqttTry = millis();
+      reconnectMQTT();
+      mqttBackoff = mqttClient.connected() ? 5000 : min(mqttBackoff * 2, 60000UL);
+    }
+  } else {
+    mqttClient.loop();
   }
 
   // Periodic Telemetry Publishing
@@ -122,7 +184,11 @@ void loop() {
 void setupWiFi() {
   Serial.printf("[WIFI] Connecting to %s...", WIFI_SSID);
   WiFi.mode(WIFI_STA);
+#ifdef WOKWI
+  WiFi.begin(WIFI_SSID, WIFI_PASS, 6);
+#else
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+#endif
 
   int attempts = 0;
   while (WiFi.status() != WL_CONNECTED && attempts < 20) {
@@ -140,12 +206,13 @@ void setupWiFi() {
 void reconnectMQTT() {
   while (!mqttClient.connected()) {
     Serial.print("[MQTT] Attempting connection to broker...");
-    if (mqttClient.connect(DEVICE_ID)) {
+    // LWT: mat ket noi -> broker tu bao "offline" (giu lai) tren water/status/node
+    if (mqttClient.connect(DEVICE_ID, MQTT_USER, MQTT_PASS, "water/status/node", 1, true, "offline")) {
+      mqttClient.publish("water/status/node", "online", true);
       Serial.println("connected!");
       mqttClient.subscribe("water/cmd/#");
     } else {
-      Serial.printf("failed, rc=%d. Retrying in 3 seconds...\n", mqttClient.state());
-      delay(3000);
+      Serial.printf("failed, rc=%d (5 = sai mat khau). Thu lai sau 5 giay\n", mqttClient.state());
       break;
     }
   }
@@ -214,14 +281,41 @@ float readTDS(float temperature) {
 
 float readTurbidity() {
   int raw = analogRead(PIN_TURBIDITY);
-  float voltage = raw * (3.3 / 4095.0);
+  // Cam bien ra 0..4.5 V -> cau chia 10k/20k (x2/3) vao ADC; nhan lai 1.5 de ra dien ap cam bien
+  float voltage = raw * (3.3 / 4095.0) * 1.5;
+  if (voltage < 2.5) return 3000.0;        // ngoai vung duong cong: rat duc
   // Standard turbidity sensor equation (e.g. DFRobot SEN0189)
   float ntu = -1120.4 * voltage * voltage + 5742.3 * voltage - 4352.9;
   return constrain(ntu, 0.0, 3000.0);
 }
 
+// Bo chuyen doi (transmitter) cua cac dau do hoa chat ra 0..3.3 V tuyen tinh theo thang do:
+static float adcVolt(int pin) { return analogRead(pin) * (3.3 / 4095.0); }
+float readORP()      { return (adcVolt(PIN_ORP) - 1.65) / 1.65 * 2000.0; }   // -2000..+2000 mV
+float readChlorine() { return adcVolt(PIN_CHLORINE) / 3.3 * 5.0; }           // 0..5 mg/L clo du
+float readNH4()      { return adcVolt(PIN_NH4) / 3.3 * 2.0; }                // 0..2 mg/L amoni
+float readNO3() {                                                              // 0..50 mg/L nitrat
+  if (!adsOk) return NAN;
+  return constrain(ads.computeVolts(ads.readADC_SingleEnded(ADS_CH_NO3)), 0.0, 3.3) / 3.3 * 50.0;
+}
+float readUV254() {                                                            // 0..0.5 /cm
+  if (!adsOk) return NAN;
+  return constrain(ads.computeVolts(ads.readADC_SingleEnded(ADS_CH_UV254)), 0.0, 3.3) / 3.3 * 0.5;
+}
+
 bool readElectricalLeak() {
   return digitalRead(PIN_LEAK_SENSOR) == HIGH;
+}
+
+static void addReading(JsonObject readings, const char* key, float value, const char* unit, float scale,
+                       const char* status = "LIVE") {
+  JsonObject r = readings[key].to<JsonObject>();
+  r["sensor"] = key;
+  bool ok = !isnan(value);
+  r["value"] = ok ? round(value * scale) / scale : 0.0;
+  r["unit"] = unit;
+  r["source"] = "hardware";
+  r["status"] = ok ? status : "OFFLINE";
 }
 
 void publishTelemetry() {
@@ -230,60 +324,33 @@ void publishTelemetry() {
   float tds = readTDS(temp);
   float ec = tds * 2.0; // Approximation: EC (uS/cm) ~ 2 * TDS (ppm)
   float turbidity = readTurbidity();
+  float orp = readORP(), cl = readChlorine(), nh4 = readNH4(), no3 = readNO3(), uv = readUV254();
   bool leak = readElectricalLeak();
 
-  // Construct JSON payload matching the unified backend schema
-  StaticJsonDocument<1536> doc;
+  // JSON khop schema backend (core/models.py TelemetryPacket), du 11 chi so
+  JsonDocument doc;
   doc["device_id"] = DEVICE_ID;
   doc["wifi_rssi"] = WiFi.RSSI();
-  doc["firmware_version"] = "1.2.0-esp32-live";
+  doc["firmware_version"] = "1.3.0-esp32-10ch";
+  JsonObject readings = doc["readings"].to<JsonObject>();
+  addReading(readings, "ph", ph, "pH", 100);
+  addReading(readings, "ec", ec, "uS/cm", 10);
+  addReading(readings, "tds", tds, "ppm", 10);
+  addReading(readings, "turbidity", turbidity, "NTU", 100);
+  addReading(readings, "orp", orp, "mV", 1);
+  addReading(readings, "chlorine", cl, "mg/L", 100, "BETA");
+  addReading(readings, "temperature", temp, "degC", 10);
+  addReading(readings, "nh4", nh4, "mg/L", 1000, "BETA");
+  addReading(readings, "no3", no3, "mg/L", 10, "BETA");
+  addReading(readings, "uv254", uv, "cm-1", 1000, "BETA");
+  addReading(readings, "electrical_leak", leak ? 1.0 : 0.0, "state", 1);
 
-  JsonObject readings = doc.createNestedObject("readings");
-
-  // Real Hardware Sensors (LIVE)
-  JsonObject r_ph = readings.createNestedObject("ph");
-  r_ph["sensor"] = "ph";
-  r_ph["value"] = round(ph * 100.0) / 100.0;
-  r_ph["unit"] = "pH";
-  r_ph["source"] = "hardware";
-  r_ph["status"] = "LIVE";
-
-  JsonObject r_ec = readings.createNestedObject("ec");
-  r_ec["sensor"] = "ec";
-  r_ec["value"] = round(ec * 10.0) / 10.0;
-  r_ec["unit"] = "uS/cm";
-  r_ec["source"] = "hardware";
-  r_ec["status"] = "LIVE";
-
-  JsonObject r_tds = readings.createNestedObject("tds");
-  r_tds["sensor"] = "tds";
-  r_tds["value"] = round(tds * 10.0) / 10.0;
-  r_tds["unit"] = "ppm";
-  r_tds["source"] = "hardware";
-  r_tds["status"] = "LIVE";
-
-  JsonObject r_turb = readings.createNestedObject("turbidity");
-  r_turb["sensor"] = "turbidity";
-  r_turb["value"] = round(turbidity * 100.0) / 100.0;
-  r_turb["unit"] = "NTU";
-  r_turb["source"] = "hardware";
-  r_turb["status"] = "LIVE";
-
-  JsonObject r_temp = readings.createNestedObject("temperature");
-  r_temp["sensor"] = "temperature";
-  r_temp["value"] = round(temp * 10.0) / 10.0;
-  r_temp["unit"] = "degC";
-  r_temp["source"] = "hardware";
-  r_temp["status"] = "LIVE";
-
-  JsonObject r_leak = readings.createNestedObject("electrical_leak");
-  r_leak["sensor"] = "electrical_leak";
-  r_leak["value"] = leak ? 1.0 : 0.0;
-  r_leak["unit"] = "state";
-  r_leak["source"] = "hardware";
-  r_leak["status"] = "LIVE";
-
-  char jsonBuffer[1536];
-  serializeJson(doc, jsonBuffer);
-  mqttClient.publish("water/telemetry", jsonBuffer);
+  static char jsonBuffer[2048];
+  size_t n = serializeJson(doc, jsonBuffer, sizeof(jsonBuffer));
+  bool sent = mqttClient.connected() && mqttClient.publish("water/telemetry", (const uint8_t*)jsonBuffer, n, false);
+  Serial.printf("[DO] pH %.2f | EC %.0f | TDS %.0f ppm | duc %.1f NTU | ORP %.0f mV | Clo %.2f | %.1f C\n",
+                ph, ec, tds, turbidity, orp, cl, temp);
+  Serial.printf("     NH4 %.3f | NO3 %.1f | UV254 %.3f | ro dien %s | van %s -> %s (%u byte)\n",
+                nh4, no3, uv, leak ? "CO" : "khong", valveOpen ? "MO" : "DONG",
+                sent ? "da gui MQTT" : "chua gui (mat broker)", (unsigned)n);
 }

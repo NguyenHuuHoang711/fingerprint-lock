@@ -99,7 +99,11 @@ const int LED_SEND_PIN = 18;   // LED GUI : sang khi quet/gui len host, nhay khi
 const int BUZZER_PIN = 19;
 // Den phong mo phong: mac dinh dung LED NHAN (GPIO23). Cam them LED rieng (vd GPIO27 + 330 ohm) thi doi so nay
 // de LED NHAN tiep tuc bao relay.
+#ifdef WOKWI
+const int LIGHT_PIN = 27;      // mo phong: "den trong nha" rieng (PWM), LED NHAN van bao relay khoa
+#else
 const int LIGHT_PIN = LED_PIN;
+#endif
 const bool BUZZER_ENABLED = false;   // false = tam tat coi cho tieng bip thuong (chi dung den LED)
 const bool ALARM_BUZZER = true;      // coi BAO DONG dung chung (nuoc / dot nhap / thu) van keu du tat bip thuong
 const unsigned long ALARM_STALE_MS = 5000;   // mat lien lac host qua lau -> tu tat coi
@@ -359,6 +363,19 @@ void reportJob(long jid, const String& step, bool canRetry = true) {
 }
 
 void onMatch(int id, int conf) {
+#ifdef WOKWI_OFFLINE
+  failCount = 0;
+  const char* who = id == SIM_SLOT_A ? "Chu nha" : (id == SIM_SLOT_B ? "Thanh vien" : "Nguoi nha");
+  Serial.printf("Hub gia lap: van tay o %d (%s) hop le -> MO KHOA\n", id, who);
+  if (alarmCode) setAlarm(0);                 // quet dung o cua -> coi im
+  relay(true);
+  if (LIGHT_PIN != LED_PIN) digitalWrite(LED_PIN, HIGH);
+  doorOpen = true;
+  doorCloseAt = millis() + OPEN_TIME_MS;
+  show("MO KHOA", String("Chao ") + who, OPEN_TIME_MS);
+  beep(300);
+  return;
+#endif
   show("Dang gui host...", "ID " + String(id));
   digitalWrite(LED_SEND_PIN, HIGH);
   String r = sendScan(true, id, conf);
@@ -384,13 +401,19 @@ void onNoMatch(int id = 0, int conf = 0) {
   failCount++;
   if (id > 0) show("Gan khop ID " + String(id), "Tin cay thap " + String(conf), 1500);
   else show("Khong hop le", "Lan " + String(failCount) + "/" + String(MAX_FAILS), 1500);
+#ifndef WOKWI_OFFLINE
   sendScan(false, id, conf);
+#endif
   blinkLed(3);
   beep(500);
   if (failCount >= MAX_FAILS) {
     show("BAO DONG!", "Sai qua nhieu", 2000);
     for (int i = 0; i < 6; i++) { beep(150); delay(150); }
     failCount = 0;
+#ifdef WOKWI_OFFLINE
+    Serial.println("Hub gia lap: sai 3 lan -> CANH BAO DOT NHAP (10 s)");
+    simAlarm(2, 10000);
+#endif
   }
 }
 
@@ -429,6 +452,37 @@ void setAlarm(int code) {
   if (code != alarmCode) Serial.printf("Coi bao dong: %d -> %d\n", alarmCode, code);
   alarmCode = code;
 }
+
+#ifdef WOKWI_OFFLINE
+// ---- Hub gia lap tai cho: CHI ban web wokwi.com (khong vao duoc hub/broker trong nha) ----
+// Thay hub quyet dinh: van tay da biet -> mo khoa, sai 3 lan -> coi dot nhap, nut "nuoc ban" -> coi bao dong chung,
+// cong tac den -> 0% / 40% / 100%. Board that KHONG co phan nay: moi quyet dinh nam o hub, lenh ky HMAC.
+const int SIM_BTN_LIGHT = 14, SIM_BTN_WATER = 13;
+unsigned long simAlarmUntil = 0;
+void simAlarm(int code, unsigned long ms) { setAlarm(code); simAlarmUntil = millis() + ms; alarmSeen = millis(); }
+void simHubSetup() {
+  pinMode(SIM_BTN_LIGHT, INPUT_PULLUP);
+  pinMode(SIM_BTN_WATER, INPUT_PULLUP);
+  Serial.println("Mo phong web: hub gia lap tai cho (khong co broker)");
+}
+void simHubTick() {
+  lastHostOk = millis();
+  static bool lPrev = true, wPrev = true;
+  bool l = digitalRead(SIM_BTN_LIGHT), w = digitalRead(SIM_BTN_WATER);
+  if (!l && lPrev) {
+    int nv = lightLevel == 0 ? 40 : (lightLevel < 100 ? 100 : 0);
+    Serial.printf("Den trong nha: %d%% -> %d%% (cong tac)\n", lightLevel, nv);
+    lightLevel = nv;
+    show("Den trong nha", nv ? String(nv) + "%" : String("TAT"), 1200);
+  }
+  if (!w && wPrev) {
+    Serial.println("Hub gia lap: nuoc bat thuong -> coi bao dong chung (8 s)");
+    simAlarm(1, 8000);
+  }
+  lPrev = l; wPrev = w;
+  if (alarmCode > 0 && (long)(millis() - simAlarmUntil) < 0) alarmSeen = millis();
+}
+#endif
 
 // Den phong: PWM, chinh do sang theo cam nhan mat (gamma ~2); khi coi hu va hub cho phep -> nhay
 void lightTick() {
@@ -690,6 +744,9 @@ void setup() {
   T_KICK = String("nat/door/") + DEVICE_ID + "/kick";
   T_STATUS = String("nat/door/") + DEVICE_ID + "/status";
 #endif
+#ifdef WOKWI_OFFLINE
+  simHubSetup();
+#endif
   show("Dang ket noi", "WiFi...");
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("khoa-combo");
@@ -723,7 +780,9 @@ void loop() {
     lastWifi = millis();
     WiFi.reconnect();
   }
-#if USE_MQTT
+#ifdef WOKWI_OFFLINE
+  simHubTick();
+#elif USE_MQTT
   mqttEnsure();
   mqtt.poll();
 #endif
@@ -737,7 +796,7 @@ void loop() {
     else if (alarmCode == 2) show("CANH BAO", "DOT NHAP!");
     else if (alarmCode == 3) show("Thu coi bao dong", "");
     else if (WiFi.status() != WL_CONNECTED) show("Mat WiFi", "Dang ket noi...");
-#if USE_MQTT
+#if USE_MQTT && !defined(WOKWI_OFFLINE)
     else if (!mqtt.connected()) show("Mat ket noi", "broker MQTT");
 #endif
     else if (millis() - lastHostOk > 5000) show("Mat ket noi host", HOST_IP);
@@ -760,6 +819,9 @@ void loop() {
 #else
   bool due = millis() - lastPoll >= POLL_MS;
 #endif
+#ifdef WOKWI_OFFLINE
+  due = false;
+#endif
   if (!doorOpen && due) {
 #if USE_MQTT
     kickNow = false;
@@ -767,6 +829,8 @@ void loop() {
     lastPoll = millis();
     pollHost();
   }
+#ifndef WOKWI_OFFLINE
   if (!doorOpen) runPendingJob();
+#endif
   delay(10);
 }

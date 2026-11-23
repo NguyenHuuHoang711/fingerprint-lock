@@ -1,0 +1,6 @@
+# Thu vien cho Wokwi web
+PubSubClient
+ArduinoJson
+OneWire
+DallasTemperature
+Adafruit ADS1X15

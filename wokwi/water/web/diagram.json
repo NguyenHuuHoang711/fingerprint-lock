@@ -1,0 +1,650 @@
+{
+  "version": 1,
+  "author": "Nha An Toan",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potPh",
+      "top": -200,
+      "left": -330,
+      "attrs": {
+        "value": "758"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potTds",
+      "top": -90,
+      "left": -330,
+      "attrs": {
+        "value": "141"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potTurb",
+      "top": 20,
+      "left": -330,
+      "attrs": {
+        "value": "868"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potOrp",
+      "top": -200,
+      "left": -200,
+      "attrs": {
+        "value": "670"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potCl",
+      "top": -90,
+      "left": -200,
+      "attrs": {
+        "value": "102"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potNh4",
+      "top": 20,
+      "left": -200,
+      "attrs": {
+        "value": "15"
+      }
+    },
+    {
+      "type": "chip-ads1115",
+      "id": "ads",
+      "top": 180,
+      "left": -250,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potNo3",
+      "top": 280,
+      "left": -330,
+      "attrs": {
+        "value": "82"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "potUv",
+      "top": 280,
+      "left": -200,
+      "attrs": {
+        "value": "41"
+      }
+    },
+    {
+      "type": "board-ds18b20",
+      "id": "temp",
+      "top": -200,
+      "left": -60,
+      "attrs": {
+        "temperature": "27.5"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "rPull",
+      "top": -150,
+      "left": 10,
+      "rotate": 90,
+      "attrs": {
+        "value": "4700"
+      }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "leak",
+      "top": 250,
+      "left": -40,
+      "attrs": {
+        "value": "0"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relayValve",
+      "top": -10,
+      "left": 260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relaySample",
+      "top": 110,
+      "left": 260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledValve",
+      "top": -20,
+      "left": 580,
+      "attrs": {
+        "color": "green",
+        "label": "VAN NUOC MO"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 35,
+      "left": 500,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledSample",
+      "top": 100,
+      "left": 580,
+      "attrs": {
+        "color": "blue",
+        "label": "LAY MAU"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 155,
+      "left": 500,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz",
+      "top": 240,
+      "left": 220,
+      "attrs": {
+        "volume": "0.2"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lTitle",
+      "top": -300,
+      "left": -330,
+      "attrs": {
+        "text": "MẠCH GIÁM SÁT NGUỒN NƯỚC: 10 chỉ số + rò điện"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lPh",
+      "top": -222,
+      "left": -330,
+      "attrs": {
+        "text": "pH"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lTds",
+      "top": -112,
+      "left": -330,
+      "attrs": {
+        "text": "TDS / EC"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lTurb",
+      "top": -2,
+      "left": -330,
+      "attrs": {
+        "text": "Độ đục"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lOrp",
+      "top": -222,
+      "left": -200,
+      "attrs": {
+        "text": "ORP"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lCl",
+      "top": -112,
+      "left": -200,
+      "attrs": {
+        "text": "Clo dư"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lNh4",
+      "top": -2,
+      "left": -200,
+      "attrs": {
+        "text": "NH4+"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lNo3",
+      "top": 258,
+      "left": -330,
+      "attrs": {
+        "text": "NO3-"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lUv",
+      "top": 258,
+      "left": -200,
+      "attrs": {
+        "text": "UV254"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lAds",
+      "top": 150,
+      "left": -330,
+      "attrs": {
+        "text": "ADC ngoài ADS1115 (I2C 0x48)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lTemp",
+      "top": -222,
+      "left": -80,
+      "attrs": {
+        "text": "Nhiệt độ DS18B20"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lLeak",
+      "top": 290,
+      "left": -60,
+      "attrs": {
+        "text": "Rò điện (gạt sang phải = có)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lV",
+      "top": -32,
+      "left": 260,
+      "attrs": {
+        "text": "Relay van nước (GPIO26)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lS",
+      "top": 88,
+      "left": 260,
+      "attrs": {
+        "text": "Relay lấy mẫu (GPIO27)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "lBz",
+      "top": 330,
+      "left": 200,
+      "attrs": {
+        "text": "Còi báo động (GPIO25)"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "potPh:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "potPh:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "potPh:SIG",
+      "esp:34",
+      "green",
+      []
+    ],
+    [
+      "potTds:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "potTds:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "potTds:SIG",
+      "esp:35",
+      "green",
+      []
+    ],
+    [
+      "potTurb:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "potTurb:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "potTurb:SIG",
+      "esp:32",
+      "green",
+      []
+    ],
+    [
+      "potOrp:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "potOrp:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "potOrp:SIG",
+      "esp:33",
+      "green",
+      []
+    ],
+    [
+      "potCl:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "potCl:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "potCl:SIG",
+      "esp:VP",
+      "green",
+      []
+    ],
+    [
+      "potNh4:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "potNh4:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "potNh4:SIG",
+      "esp:VN",
+      "green",
+      []
+    ],
+    [
+      "ads:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "ads:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "ads:SDA",
+      "esp:21",
+      "blue",
+      []
+    ],
+    [
+      "ads:SCL",
+      "esp:22",
+      "purple",
+      []
+    ],
+    [
+      "ads:ADDR",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "potNo3:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "potNo3:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "potNo3:SIG",
+      "ads:A0",
+      "green",
+      []
+    ],
+    [
+      "potUv:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "potUv:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "potUv:SIG",
+      "ads:A1",
+      "green",
+      []
+    ],
+    [
+      "temp:DQ",
+      "esp:4",
+      "orange",
+      []
+    ],
+    [
+      "temp:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "temp:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "rPull:1",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "rPull:2",
+      "temp:DQ",
+      "orange",
+      []
+    ],
+    [
+      "leak:2",
+      "esp:14",
+      "magenta",
+      []
+    ],
+    [
+      "leak:3",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "leak:1",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "relayValve:IN",
+      "esp:26",
+      "orange",
+      []
+    ],
+    [
+      "relayValve:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relayValve:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "relayValve:COM",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relayValve:NO",
+      "r1:1",
+      "green",
+      []
+    ],
+    [
+      "r1:2",
+      "ledValve:A",
+      "green",
+      []
+    ],
+    [
+      "ledValve:C",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "relaySample:IN",
+      "esp:27",
+      "orange",
+      []
+    ],
+    [
+      "relaySample:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relaySample:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "relaySample:COM",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relaySample:NO",
+      "r2:1",
+      "blue",
+      []
+    ],
+    [
+      "r2:2",
+      "ledSample:A",
+      "blue",
+      []
+    ],
+    [
+      "ledSample:C",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "bz:2",
+      "esp:25",
+      "magenta",
+      []
+    ],
+    [
+      "bz:1",
+      "esp:GND.3",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
