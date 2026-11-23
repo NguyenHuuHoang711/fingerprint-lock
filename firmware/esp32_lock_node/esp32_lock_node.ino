@@ -13,7 +13,9 @@
 const int RELAY_PIN = 26;
 const int LED_PIN = 23;
 const int BUZZER_PIN = 19;
-const bool BUZZER_ENABLED = false;   // false = tam tat coi (chi dung den LED); doi thanh true de bat lai
+const bool BUZZER_ENABLED = false;   // false = tam tat bip thuong (chi dung den LED); doi thanh true de bat lai
+const bool ALARM_BUZZER = true;      // coi BAO DONG dung chung (nuoc / dot nhap / thu) van keu
+const unsigned long ALARM_STALE_MS = 5000;   // mat lien lac host qua lau -> tu tat coi
 const bool RELAY_ACTIVE_LOW = true;
 const unsigned long OPEN_TIME_MS = 3000;
 const unsigned long POLL_MS = 400;
@@ -38,6 +40,9 @@ bool doorOpen = false;
 unsigned long doorCloseAt = 0;
 unsigned long lastPoll = 0;
 long lastCmdId = 0;
+int alarmCode = 0;               // 0 im, 1 nuoc nguy hiem, 2 dot nhap, 3 thu coi
+unsigned long alarmSeen = 0, sirenFlip = 0;
+bool sirenOn = false;
 
 String hmacHex(const String& msg) {
   // HMAC-SHA256 theo RFC 2104, dung ham SHA256 cua mbedtls
@@ -106,10 +111,24 @@ void openDoor(long id, const String& nonce) {
   ack(id, nonce);
 }
 
+void sirenTick() {
+  if (alarmCode > 0 && millis() - alarmSeen > ALARM_STALE_MS) alarmCode = 0;
+  if (alarmCode == 0) {
+    if (sirenOn) { digitalWrite(BUZZER_PIN, LOW); if (!doorOpen) digitalWrite(LED_PIN, LOW); sirenOn = false; }
+    return;
+  }
+  unsigned long period = alarmCode == 1 ? 250 : (alarmCode == 2 ? 500 : 150);
+  if (millis() - sirenFlip < period) return;
+  sirenFlip = millis();
+  sirenOn = !sirenOn;
+  if (ALARM_BUZZER) digitalWrite(BUZZER_PIN, sirenOn ? HIGH : LOW);
+  if (!doorOpen) digitalWrite(LED_PIN, sirenOn ? HIGH : LOW);
+}
+
 void pollHost() {
   if (WiFi.status() != WL_CONNECTED) return;
   String nonce = String(esp_random(), HEX) + String(esp_random(), HEX);
-  String url = baseUrl() + "/poll?nonce=" + nonce + "&sig=" + hmacHex("poll|" + nonce);
+  String url = baseUrl() + "/poll?v=2&nonce=" + nonce + "&sig=" + hmacHex("poll|" + nonce);
 
   HTTPClient http;
   http.setConnectTimeout(1500);
@@ -121,6 +140,20 @@ void pollHost() {
   if (code != 200) return;
   lastHostOk = millis();
   resp.trim();
+  // dong 2 (v=2): "alarm <code> <sig>", sig = HMAC(key, "alarm|nonce|code")
+  int nl = resp.indexOf('\n');
+  if (nl >= 0) {
+    String l2 = resp.substring(nl + 1); l2.trim();
+    resp = resp.substring(0, nl); resp.trim();
+    int a1 = l2.indexOf(' '), a2 = l2.indexOf(' ', a1 + 1);
+    if (l2.startsWith("alarm ") && a2 > 0) {
+      int ac = l2.substring(a1 + 1, a2).toInt();
+      if (ac >= 0 && ac <= 3 && l2.substring(a2 + 1) == hmacHex("alarm|" + nonce + "|" + String(ac))) {
+        if (ac != alarmCode) Serial.printf("Coi bao dong: %d -> %d\n", alarmCode, ac);
+        alarmCode = ac; alarmSeen = millis();
+      } else Serial.println("CANH BAO: lenh coi sai chu ky -> bo qua");
+    }
+  }
   if (!resp.startsWith("open ")) return;
 
   // "open <id> <sig>"
@@ -192,8 +225,13 @@ void loop() {
     WiFi.reconnect();
   }
 
+  sirenTick();
+
   if (!doorOpen) {
-    if (WiFi.status() != WL_CONNECTED) show("Mat WiFi", "Dang ket noi...");
+    if (alarmCode == 1) show("BAO DONG NUOC!", "Xem app/khoa van");
+    else if (alarmCode == 2) show("CANH BAO", "DOT NHAP!");
+    else if (alarmCode == 3) show("Thu coi bao dong", "");
+    else if (WiFi.status() != WL_CONNECTED) show("Mat WiFi", "Dang ket noi...");
     else if (millis() - lastHostOk > 5000) show("Mat ket noi host", HOST_IP);
     else show("Khoa dong", "Cho lenh...");
   }

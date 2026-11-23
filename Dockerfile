@@ -11,6 +11,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-EXPOSE 8000 1883
+EXPOSE 8088 1883
 
 CMD ["python", "run.py"]

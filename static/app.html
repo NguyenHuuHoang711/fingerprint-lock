@@ -220,6 +220,14 @@ nav button .nb{position:absolute;top:3px;right:calc(50% - 20px);width:9px;height
   background:#1d2433;color:#fff;border:1px solid rgba(255,255,255,.12);padding:12px 18px;border-radius:14px;font-size:14px;transition:.3s;max-width:88vw;z-index:10;box-shadow:0 12px 30px rgba(0,0,0,.4)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.err{background:#5a1f26}
+.siren .srow{display:flex;gap:12px;align-items:center}
+.siren .sic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(127,127,127,.14);color:var(--mut);flex:none}
+.siren b{font-size:17px;display:block}
+.siren.on{border-color:rgba(255,84,104,.55);animation:alarm 1.2s infinite}
+.siren.on .sic{background:rgba(255,84,104,.18);color:var(--bad);animation:shake .5s infinite}
+.siren.on b{color:var(--bad)}
+@keyframes shake{25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.b-on{background:rgba(46,204,113,.15);color:var(--ok)}.b-off{background:rgba(127,127,127,.15);color:var(--mut)}
 .banner{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:rgba(255,84,104,.14);border:1px solid rgba(255,84,104,.4);color:var(--txt);font-size:14px;margin:12px 0 0}
 .banner svg{color:var(--bad)}
 </style>
@@ -286,6 +294,14 @@ nav button .nb{position:absolute;top:3px;right:calc(50% - 20px);width:9px;height
             <div class="stat w"><b id="cWarn">0</b><span>Cảnh báo</span></div>
             <div class="stat n"><b id="cWater">0</b><span>Sự kiện nước</span></div>
           </div>
+        </div>
+        <div class="card siren" id="sirenCard">
+          <h2>Còi báo động<span class="sp"></span><span class="badge" id="sirenHw">–</span></h2>
+          <div class="srow">
+            <div class="sic" id="sirenIc"><svg class="i" viewBox="0 0 24 24"><path d="M7 18v-6a5 5 0 0 1 10 0v6"/><path d="M5 21h14M12 3v2M4.2 7.2l1.4 1.4M19.8 7.2l-1.4 1.4"/><path d="M5 18h14"/></svg></div>
+            <div style="flex:1;min-width:0"><b id="sirenState">–</b><div class="sub" id="sirenSub">Dùng chung: cảnh báo nước và chống đột nhập</div></div>
+          </div>
+          <div class="row"><button class="btn danger full" id="sirenMute">Tắt còi</button><button class="btn ghost" id="sirenTest">Thử 3 giây</button></div>
         </div>
         <div class="card"><h2>Cần chú ý<span class="sp"></span><button class="link" data-go="hist">Xem tất cả</button></h2><div id="attn"></div></div>
       </div>
@@ -441,7 +457,12 @@ const MAP = [
   [/sai PIN nhieu/i,                              ()=>'Có người nhập sai PIN nhiều lần'],
   [/Bo dem thiet bi lech/i,                       ()=>'Đầu đọc tự đồng bộ lại bộ đếm'],
   [/^Danh sach ID cho phep: (.*)/i,               m=>`Danh sách vân tay được phép: ${m[1]}`],
-  [/^Host chay/i,                                 ()=>'Hub khởi động'],
+  [/^Host chay|^Hub khoi dong/i,                  ()=>'Hub khởi động'],
+  [/^Canh bao dot nhap/i,                         ()=>'Nghi đột nhập: nhiều lần vân tay sai, còi đang hú'],
+  [/^Tat coi bao dong \((tu xa|app)\)/i,           m=>`Tắt còi báo động ${m[1]==='tu xa'?'từ xa':'từ app'}`],
+  [/^Tat coi: coi dang im/i,                      ()=>'Bấm tắt còi (còi đang im)'],
+  [/^Thu coi bao dong/i,                          ()=>'Thử còi báo động'],
+  [/^Coi nuoc tu bat lai/i,                       ()=>'Còi nước tự bật lại vì nước đã bình thường'],
   [/^Nuoc: (.*)/i,                                m=>`Nước: ${m[1]}`],
   [/^Mat ket noi module nuoc/i,                   ()=>'Mất kết nối module nước'],
   [/^Module nuoc ket noi lai/i,                   ()=>'Module nước kết nối lại'],
@@ -510,7 +531,7 @@ function setConn(ok){ $('cdot').className = 'dot ' + (ok?'on':'off'); $('conn').
 async function refreshAll(withHist){
   if (!pin) return;
   try{
-    const [rs, rw] = await Promise.all([api('/api/status'), api('/api/water')]);
+    const [rs, rw] = await Promise.all([api('/api/lock/status'), api('/api/water')]);
     S = await rs.json(); W = await rw.json(); setConn(true);
     if (withHist || !H.length){ H = (await (await api('/api/history?n=500')).json()).events; }
     else mergeEvents(S.events);
@@ -526,9 +547,10 @@ function mergeEvents(evs){
 
 /* thông báo khi có sự kiện mới quan trọng */
 function notifyNew(){
+  const first = !lastSeen;   // lần đầu mở app: chỉ đánh dấu đã xem, không báo lại sự kiện cũ
   const fresh = H.filter(e => e.ts > lastSeen && (e.kind === 'warn' || e.kind === 'fail'));
   if (H.length) { lastSeen = Math.max(lastSeen, H[H.length-1].ts); localStorage.setItem('seen', lastSeen); }
-  if (!fresh.length || !lastSeen) return;
+  if (first || !fresh.length) return;
   const e = fresh[fresh.length-1];
   if (pref('notif') && 'Notification' in window && Notification.permission === 'granted' && document.hidden){
     navigator.serviceWorker && navigator.serviceWorker.ready.then(r => r.showNotification('Nhà An Toàn', {body: vi(e.text), icon:'/static/icon-192.png', tag:'nat'}))
@@ -572,12 +594,21 @@ function renderHome(lockOn, doorOpen, wl){
   const alarm = W && W.online && wl >= 3;
   $('alarmBanner').classList.toggle('hide', !alarm);
   if (alarm) $('alarmText').textContent = `Nước: ${W.status_vi}. ${W.actuators.valve_state === 'CLOSED' ? 'Van đã tự đóng.' : 'Hãy kiểm tra van.'}`;
+  // còi dùng chung
+  const sr = S.siren || {code:0,label:'–',active:false,hw_online:false};
+  $('sirenCard').classList.toggle('on', sr.active);
+  $('sirenState').textContent = sr.active ? 'ĐANG HÚ: ' + sr.label : 'Im lặng';
+  $('sirenSub').textContent = sr.code === 2 ? `Nhiều lần vân tay sai · còn ${sr.intrusion_left} giây` : sr.code === 1 ? 'Hệ thống nước đang báo động' : 'Dùng chung: cảnh báo nước và chống đột nhập';
+  $('sirenHw').textContent = sr.hw_online ? 'CÒI TRÊN BOARD CỬA' : 'BOARD CHƯA CÓ CÒI';
+  $('sirenHw').className = 'badge ' + (sr.hw_online ? 'b-on' : 'b-off');
+  $('sirenMute').disabled = !sr.active || !canOpen;
+  $('sirenTest').classList.toggle('hide', !canAdmin);
   // nút nhanh
   $('qOpen').disabled = !lockOn || !canOpen;
   const wOk = W && W.online;
-  $('qValve').disabled = !wOk || !canOpen; $('qMute').disabled = !wOk || !canOpen;
+  $('qValve').disabled = !wOk || !canOpen; $('qMute').disabled = !sr.active || !canOpen;
   $('qValveTx').textContent = wOk ? (W.actuators.valve_state === 'OPEN' ? 'Đóng van' : 'Mở van') : 'Van nước';
-  $('qMuteTx').textContent = wOk ? (W.actuators.alarm_muted ? 'Bật còi' : 'Tắt còi') : 'Còi báo';
+  $('qMuteTx').textContent = sr.active ? 'Tắt còi' : 'Còi im';
   // thống kê
   const mid = new Date(); mid.setHours(0,0,0,0); const m0 = mid/1000;
   const td = H.filter(e => e.ts >= m0);
@@ -681,7 +712,7 @@ hb.addEventListener('contextmenu', e => e.preventDefault());
 async function doOpen(){
   hBusy = true;
   try{
-    const r = await post('/api/open');
+    const r = await post('/api/lock/open');
     if (r.ok){ buzz([30,40,60]); toast('Đã gửi lệnh mở cửa'); fast = Date.now() + 6000; setTimeout(refreshAll, 500); }
     else toast(r.status === 403 ? 'Mở khóa từ xa đang tắt' : 'Không gửi được lệnh', true);
   }catch(e){}
@@ -706,7 +737,13 @@ function valveToggle(){
 $('cValve').onclick = valveToggle; $('qValve').onclick = valveToggle;
 $('cAuto').onclick = () => W && wAct('valve', {action: W.actuators.valve_state, mode:'AUTO'}, 'Van trở về chế độ tự động');
 const muteToggle = () => W && wAct('alarm', {muted: W.actuators.alarm_muted ? '0' : '1'}, W.actuators.alarm_muted ? 'Đã bật lại còi' : 'Đã tắt tiếng còi');
-$('cMute').onclick = muteToggle; $('qMute').onclick = muteToggle;
+$('cMute').onclick = muteToggle;
+async function sirenAct(path, ok){
+  try{ const r = await post('/api/siren/' + path);
+    if (r.ok){ toast(ok); buzz(20); setTimeout(refreshAll, 300); } else toast(r.status === 403 ? 'Không được phép khi truy cập từ xa' : 'Không thực hiện được', true); }catch(e){}
+}
+$('qMute').onclick = $('sirenMute').onclick = () => sirenAct('mute', 'Đã tắt còi');
+$('sirenTest').onclick = () => sirenAct('test', 'Còi trên board cửa sẽ kêu 3 giây');
 $('cSample').onclick = () => W && wAct('sample', {op: W.actuators.sample_preserved ? 'reset' : 'trigger'}, W.actuators.sample_preserved ? 'Đã đặt lại bình mẫu' : 'Đã lấy mẫu nước');
 $('scnGo').onclick = () => wAct('scenario', {id: $('scn').value}, 'Đang chạy kịch bản: ' + scnName($('scn').value));
 async function loadScenarios(){
@@ -720,7 +757,7 @@ async function loadScenarios(){
 
 /* ---------- vân tay ---------- */
 async function saveIds(ids){
-  try{ const r = await post('/api/allowed', {ids: ids.join(',')});
+  try{ const r = await post('/api/lock/allowed', {ids: ids.join(',')});
     if (!r.ok){ toast(await r.text(), true); return; } toast('Đã lưu danh sách'); refreshAll(true); }catch(e){}
 }
 $('addId').onclick = () => {

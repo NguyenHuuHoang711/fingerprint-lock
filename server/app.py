@@ -1,13 +1,12 @@
 """
-Main FastAPI Application for Smart Water Guardian
+Server duy nhat cua Nha An Toan: module nuoc (Smart Water Guardian) + cua van tay + coi dung chung + app.
 """
+import asyncio
 import os
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from fastapi.middleware.cors import CORSMiddleware
 
 import config
 from core.database import WaterDatabase
@@ -20,6 +19,8 @@ from mqtt_broker.embedded_broker import EmbeddedMQTTBroker
 from mqtt_broker.client import MQTTBridge
 from server.routes.api import router as api_router, init_services
 from server.routes.ws import hub
+from server.routes import hub as nat
+from lock.service import LockService
 
 logging.basicConfig(
     level=logging.INFO,
@@ -36,7 +37,8 @@ app_state = {
     "broker": None,
     "mqtt_bridge": None,
     "last_evaluation": None,
-    "last_packet": None
+    "last_packet": None,
+    "lock": None
 }
 
 
@@ -83,7 +85,12 @@ async def on_telemetry_raw(packet: TelemetryPacket):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Initializing Smart Water Guardian Server...")
+    logger.info("Khoi dong Nha An Toan...")
+    os.makedirs(config.DATA_DIR, exist_ok=True)
+
+    # 0. Module cua van tay + coi dung chung
+    lock_svc = LockService()
+    app_state["lock"] = lock_svc
 
     # 1. Database
     db = WaterDatabase()
@@ -96,7 +103,7 @@ async def lifespan(app: FastAPI):
     app_state["rule_engine"] = rule_engine
 
     # 3. Embedded MQTT Broker (allows real ESP32 on port 1883)
-    broker = EmbeddedMQTTBroker(host=os.getenv("SWG_MQTT_BIND", "127.0.0.1"), port=config.MQTT_PORT)
+    broker = EmbeddedMQTTBroker(host=config.MQTT_BIND, port=config.MQTT_PORT)
     await broker.start()
     app_state["broker"] = broker
 
@@ -112,17 +119,23 @@ async def lifespan(app: FastAPI):
 
     # Inject dependencies into API routes
     init_services(app_state)
+    # Coi tren board cua keu khi he thong nuoc bao dong (chua bi tat tieng)
+    lock_svc.water_alarm = lambda: rule_engine.state.alarm_active and not rule_engine.state.alarm_muted
+    nat.init_hub(app_state, lock_svc)
 
     # 6. Subscribe anomaly detection pipeline to telemetry events
     bus.subscribe("telemetry_raw", on_telemetry_raw)
 
     # Start simulation loop
     await simulator.start()
-    logger.info("Smart Water Guardian Server is ready and streaming live telemetry!")
+    watcher = asyncio.create_task(nat.water_watch_loop())
+    lock_svc.log(f"Hub khoi dong tai cong {config.SERVER_PORT}")
 
     yield
 
-    logger.info("Shutting down Smart Water Guardian Server...")
+    watcher.cancel()
+
+    logger.info("Dung Nha An Toan...")
     await simulator.stop()
     await mqtt_bridge.stop()
     if broker:
@@ -130,66 +143,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Smart Water Guardian API",
-    description="Hệ thống giám sát an toàn nguồn nước thông minh",
-    version="1.0.0",
+    title="Nha An Toan API",
+    description="Cua van tay + giam sat an toan nguon nuoc. Moi /api/* can header X-Pin.",
+    version="2.0.0",
     lifespan=lifespan
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Bao ve: PIN cho /api/*, chan duong thiet bi va /docs qua tunnel, gioi han quyen tu xa
+app.middleware("http")(nat.guard)
 
-# Include REST API
+app.include_router(nat.router)
 app.include_router(api_router)
-
-
-# WebSocket live stream
-@app.websocket("/ws/live")
-async def websocket_live_endpoint(websocket: WebSocket):
-    await hub.connect(websocket)
-    # Immediately send current state if available
-    last_eval = app_state.get("last_evaluation")
-    last_packet = app_state.get("last_packet")
-    rule_engine = app_state.get("rule_engine")
-    simulator = app_state.get("simulator")
-
-    if last_eval and last_packet and rule_engine and simulator:
-        readings_dict = {k: r.model_dump() for k, r in last_packet.readings.items()}
-        await websocket.send_json({
-            "type": "INIT_STATE",
-            "timestamp": last_packet.timestamp,
-            "readings": readings_dict,
-            "anomaly_score": last_eval.anomaly_score,
-            "status": last_eval.status.value,
-            "is_electrical_hazard": last_eval.is_electrical_hazard,
-            "critical_factors": last_eval.critical_factors,
-            "sensor_diagnostics": last_eval.sensor_diagnostics,
-            "recommended_actions": last_eval.recommended_actions,
-            "actuators": rule_engine.state.model_dump(),
-            "active_scenario": simulator.scenario_mgr.get_active_scenario()
-        })
-
-    try:
-        while True:
-            # Keep receiving any client messages or pings
-            data = await websocket.receive_text()
-    except WebSocketDisconnect:
-        hub.disconnect(websocket)
-    except Exception:
-        hub.disconnect(websocket)
-
-
-# Static assets
-static_dir = os.path.join(os.path.dirname(__file__), "..", "static")
-app.mount("/static", StaticFiles(directory=static_dir), name="static")
-
-
-@app.get("/")
-async def root_index():
-    index_file = os.path.join(static_dir, "index.html")
-    return FileResponse(index_file)
+app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")

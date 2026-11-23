@@ -1,12 +1,20 @@
 """
-Global configuration for Smart Water Guardian (Hệ thống giám sát an toàn nguồn nước thông minh)
+Cau hinh chung cua Nha An Toan (module nuoc Smart Water Guardian + module cua van tay).
 """
 import os
 from typing import Dict, Any
 
 # Network & Server Config
 SERVER_HOST = os.getenv("SWG_SERVER_HOST", "0.0.0.0")
-SERVER_PORT = int(os.getenv("SWG_SERVER_PORT", "8000"))
+SERVER_PORT = int(os.getenv("SWG_SERVER_PORT", "8088"))   # cong duy nhat: app, API, va ESP32 cua
+
+# Thu muc du lieu rieng tu (khong dua len git): config.json (khoa, PIN), events.jsonl, water.db
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.getenv("NAT_DATA_DIR", os.path.join(BASE_DIR, "data"))
+HUB_CONFIG_PATH = os.getenv("NAT_CONFIG", os.path.join(DATA_DIR, "config.json"))
+EVENTS_PATH = os.path.join(DATA_DIR, "events.jsonl")
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+MQTT_BIND = os.getenv("SWG_MQTT_BIND", "127.0.0.1")   # 0.0.0.0 khi co ESP32 nuoc that (broker khong co mat khau!)
 
 # MQTT Configuration
 MQTT_HOST = os.getenv("SWG_MQTT_HOST", "127.0.0.1")
@@ -25,7 +33,7 @@ TOPIC_ALERTS = "water/alerts"
 TOPIC_CONFIG_SENSORS = "water/config/sensors"
 
 # Database Configuration
-DATABASE_PATH = os.getenv("SWG_DB_PATH", "water_sentinel.db")
+DATABASE_PATH = os.getenv("SWG_DB_PATH", os.path.join(DATA_DIR, "water.db"))
 
 # Anomaly Thresholds & Weights
 ANOMALY_WARNING_THRESHOLD = 35.0

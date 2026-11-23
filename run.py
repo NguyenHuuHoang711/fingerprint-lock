@@ -4,6 +4,7 @@ Smart Water Guardian - Entrypoint Launcher
 Runs the complete simulation stack: Embedded MQTT Broker, Anomaly Engine,
 Rule Engine, Physics Simulator, and Web Dashboard.
 """
+import os
 import sys
 import uvicorn
 import config
@@ -18,16 +19,18 @@ BANNER = r"""
  / (_ / // / _ `/ __/ _ `/ _  / / _ `/ _ \                      
  \___/\_,_/\_,_/_/  \_,_/\_,_/_/\_,_/_//_/                      
 ========================================================================
- Hệ Thống Giám Sát An Toàn Nguồn Nước Thông Minh & Cảnh Báo Sớm
- Multi-Variate Anomaly Detection • Physics Simulator • Real ESP32 MQTT
+ Nhà An Toàn: cửa vân tay + giám sát nguồn nước, một hub, một app
 ========================================================================
- [Dashboard Web UI]   -> http://localhost:8000
- [API Documentation]  -> http://localhost:8000/docs
- [Embedded MQTT Port] -> 1883 (Telemetry topic: water/telemetry)
+ [App]                -> http://localhost:8088  (dien thoai: http://<IP may>:8088)
+ [ESP32 cua]          -> HTTP /scan /poll /ack cung cong 8088
+ [ESP32 nuoc]         -> MQTT 1883, topic water/telemetry
 ========================================================================
 """
 
 def main():
+    if not os.path.exists(config.HUB_CONFIG_PATH):
+        print("Chua co", config.HUB_CONFIG_PATH, "- chay:  python tools/setup.py")
+        sys.exit(1)
     print(BANNER)
     print(f"Starting server on {config.SERVER_HOST}:{config.SERVER_PORT}...")
     try:
@@ -35,8 +38,10 @@ def main():
             "server.app:app",
             host=config.SERVER_HOST,
             port=config.SERVER_PORT,
-            log_level="info",
-            reload=False
+            log_level="warning",
+            reload=False,
+            # KHONG tin X-Forwarded-For: can IP that cua ket noi de phan biet LAN va tunnel cloudflared
+            proxy_headers=False
         )
     except KeyboardInterrupt:
         print("\n[INFO] Smart Water Guardian stopped by user.")

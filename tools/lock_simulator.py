@@ -7,16 +7,16 @@ va chu ky HMAC nhu board that:
   - "Nut quet" ao : ban go lenh de gia vo quet van tay.
 
 Chay (host phai dang chay):
-    python tools/simulator.py                # tuong tac
-    python tools/simulator.py --demo         # chay kich ban mau roi thoat
-    python tools/simulator.py --host http://192.168.1.20:8088
+    python tools/lock_simulator.py                # tuong tac
+    python tools/lock_simulator.py --demo         # chay kich ban mau roi thoat
+    python tools/lock_simulator.py --host http://192.168.1.20:8088
 
 Lenh khi tuong tac:   quet 3  = van tay dung ID 3  |  quet 1 = ID khac  |  sai = van tay la  |  thoat
 """
 import argparse, hashlib, hmac, json, os, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CFG = json.load(open(os.path.join(ROOT, "config.json"), encoding="utf-8"))
+CFG = json.load(open(os.environ.get("NAT_CONFIG", os.path.join(ROOT, "data", "config.json")), encoding="utf-8"))
 KA, KB = CFG["reader_key"].encode(), CFG["lock_key"].encode()
 
 

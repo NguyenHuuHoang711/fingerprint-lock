@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tao config.json (khoa bi mat + PIN ngau nhien) cho host.  Chay 1 lan:   python tools/setup.py
+Tao data/config.json (khoa bi mat + PIN ngau nhien) cho hub Nha An Toan.  Chay 1 lan:   python tools/setup.py
 
   * Khong ghi de config.json neu da co (them --force de tao lai).
   * Khoa/PIN sinh bang module `secrets` (an toan ma hoa), KHONG dua len git.
@@ -9,7 +9,7 @@ Tao config.json (khoa bi mat + PIN ngau nhien) cho host.  Chay 1 lan:   python t
 import getpass, json, os, secrets, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CFG = os.path.join(ROOT, "config.json")
+CFG = os.environ.get("NAT_CONFIG", os.path.join(ROOT, "data", "config.json"))
 
 
 def esc(s):
@@ -32,9 +32,7 @@ def make_firmware_secrets():
         "esp32_lock_node": head + f'#define DEVICE_KEY "{cfg["lock_key"]}"\n',
     }
     for name, text in out.items():
-        d = os.path.join(os.path.dirname(ROOT), "firmware", name)
-        if not os.path.isdir(d):
-            d = os.path.join(ROOT, "firmware", name)          # neu repo dat host/ va firmware/ cung cap
+        d = os.path.join(ROOT, "firmware", name)
         if os.path.isdir(d):
             with open(os.path.join(d, "secrets.h"), "w", encoding="utf-8") as f:
                 f.write(text)
@@ -64,6 +62,7 @@ def main():
         "allow_open_via_tunnel": True,
         "allow_admin_via_tunnel": False,
     }
+    os.makedirs(os.path.dirname(CFG), exist_ok=True)
     with open(CFG, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
     try:

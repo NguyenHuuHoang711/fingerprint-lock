@@ -1,18 +1,14 @@
 @echo off
-REM Nha An Toan: bat module nuoc + hub. Lan dau tu tao config va cai thu vien.
+REM Nha An Toan: mot server duy nhat (app + cua van tay + module nuoc + coi), cong 8088.
+REM Lan dau: tao data\config.json (in PIN) va cai thu vien vao .venv.
 cd /d "%~dp0"
 where py >nul 2>nul && (set PY=py -3) || (set PY=python)
-if not exist host\config.json %PY% host\tools\setup.py
-if exist water\.venv goto water
-echo Cai module nuoc lan dau, mat vai phut...
-%PY% -m venv water\.venv
-water\.venv\Scripts\python -m pip install -q -r water\requirements.txt
-:water
-if not exist water\data mkdir water\data
-set SWG_SERVER_HOST=127.0.0.1
-set SWG_DB_PATH=data\water.db
-set SWG_MQTT_BIND=127.0.0.1
-start "Module nuoc" /min cmd /c "cd /d water && .venv\Scripts\python run.py"
+if not exist data\config.json %PY% tools\setup.py
+if exist .venv\Scripts\python.exe goto run
+echo Cai thu vien lan dau, mat vai phut...
+%PY% -m venv .venv
+.venv\Scripts\python -m pip install -q -r requirements.txt
+:run
 echo Mo app: http://localhost:8088
-%PY% host\server.py
+.venv\Scripts\python run.py
 pause

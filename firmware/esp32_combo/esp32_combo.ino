@@ -20,7 +20,9 @@ const int RELAY_PIN = 26;
 const int LED_PIN = 23;        // LED NHAN: sang khi relay dong (vai khoa)
 const int LED_SEND_PIN = 18;   // LED GUI : sang khi quet/gui len host, nhay khi van tay sai (vai doc van tay)
 const int BUZZER_PIN = 19;
-const bool BUZZER_ENABLED = false;   // false = tam tat coi (chi dung den LED)
+const bool BUZZER_ENABLED = false;   // false = tam tat coi cho tieng bip thuong (chi dung den LED)
+const bool ALARM_BUZZER = true;      // coi BAO DONG dung chung (nuoc / dot nhap / thu) van keu du tat bip thuong
+const unsigned long ALARM_STALE_MS = 5000;   // mat lien lac host qua lau -> tu tat coi
 
 const bool RELAY_ACTIVE_LOW = true;
 const unsigned long OPEN_TIME_MS = 3000;
@@ -42,6 +44,12 @@ unsigned long doorCloseAt = 0;
 unsigned long lastPoll = 0;
 unsigned long lastHostOk = 0;
 long lastCmdId = 0;
+
+// coi bao dong do hub dieu khien: 0 im, 1 nuoc nguy hiem, 2 dot nhap, 3 thu coi
+int alarmCode = 0;
+unsigned long alarmSeen = 0;
+bool sirenOn = false;
+unsigned long sirenFlip = 0;
 
 String lastL1, lastL2;
 unsigned long holdUntil = 0;   // giu thong bao tam thoi, khong bi dong "cho" de len
@@ -212,10 +220,31 @@ void openDoor(long id, const String& nonce) {
   ack(id, nonce);
 }
 
+void setAlarm(int code) {
+  if (code != alarmCode) Serial.printf("Coi bao dong: %d -> %d\n", alarmCode, code);
+  alarmCode = code;
+}
+
+// Coi khong chan: dao trang thai theo nhip, LED GUI nhay cung nhip
+void sirenTick() {
+  if (alarmCode > 0 && millis() - alarmSeen > ALARM_STALE_MS) setAlarm(0);
+  if (alarmCode == 0) {
+    if (sirenOn) { digitalWrite(BUZZER_PIN, LOW); digitalWrite(LED_SEND_PIN, LOW); sirenOn = false; }
+    return;
+  }
+  unsigned long period = alarmCode == 1 ? 250 : (alarmCode == 2 ? 500 : 150);
+  if (millis() - sirenFlip < period) return;
+  sirenFlip = millis();
+  sirenOn = !sirenOn;
+  if (ALARM_BUZZER) digitalWrite(BUZZER_PIN, sirenOn ? HIGH : LOW);
+  digitalWrite(LED_SEND_PIN, sirenOn ? HIGH : LOW);
+}
+
 void pollHost() {
   if (WiFi.status() != WL_CONNECTED) return;
   String nonce = String(esp_random(), HEX) + String(esp_random(), HEX);
-  String url = baseUrl() + "/poll?nonce=" + nonce + "&sig=" + hmacHex(LOCK_KEY, "poll|" + nonce);
+  // v=2: xin them dong "alarm" (hub cu khong gui dong nay -> van chay binh thuong)
+  String url = baseUrl() + "/poll?v=2&nonce=" + nonce + "&sig=" + hmacHex(LOCK_KEY, "poll|" + nonce);
 
   HTTPClient http;
   http.setConnectTimeout(1500);
@@ -227,13 +256,32 @@ void pollHost() {
   if (code != 200) return;
   lastHostOk = millis();
   resp.trim();
-  if (!resp.startsWith("open ")) return;
 
-  int s1 = resp.indexOf(' ');
-  int s2 = resp.indexOf(' ', s1 + 1);
+  String line1 = resp, line2 = "";
+  int nl = resp.indexOf('\n');
+  if (nl >= 0) { line1 = resp.substring(0, nl); line2 = resp.substring(nl + 1); line1.trim(); line2.trim(); }
+
+  // dong 2: "alarm <code> <sig>", sig = HMAC(lock_key, "alarm|nonce|code")
+  if (line2.startsWith("alarm ")) {
+    int a1 = line2.indexOf(' ');
+    int a2 = line2.indexOf(' ', a1 + 1);
+    if (a2 > 0) {
+      int ac = line2.substring(a1 + 1, a2).toInt();
+      if (line2.substring(a2 + 1) == hmacHex(LOCK_KEY, "alarm|" + nonce + "|" + String(ac)) && ac >= 0 && ac <= 3) {
+        setAlarm(ac);
+        alarmSeen = millis();
+      } else {
+        Serial.println("CANH BAO: lenh coi sai chu ky -> bo qua");
+      }
+    }
+  }
+
+  if (!line1.startsWith("open ")) return;
+  int s1 = line1.indexOf(' ');
+  int s2 = line1.indexOf(' ', s1 + 1);
   if (s2 < 0) return;
-  long id = resp.substring(s1 + 1, s2).toInt();
-  String sig = resp.substring(s2 + 1);
+  long id = line1.substring(s1 + 1, s2).toInt();
+  String sig = line1.substring(s2 + 1);
   if (sig != hmacHex(LOCK_KEY, "open|" + nonce + "|" + String(id))) {
     Serial.println("CANH BAO: lenh mo cua sai chu ky -> bo qua");
     return;
@@ -243,7 +291,6 @@ void pollHost() {
   if (!doorOpen) openDoor(id, nonce);
 }
 
-// ---------- dang ky van tay ----------
 bool waitImage(const char* msg) {
   show("Dang ky van tay", msg);
   unsigned long t0 = millis();
@@ -368,8 +415,13 @@ void loop() {
   }
 
   // dong trang thai cho (khong de len thong bao dang giu)
+  sirenTick();
+
   if (!doorOpen && (long)(millis() - holdUntil) >= 0) {
-    if (WiFi.status() != WL_CONNECTED) show("Mat WiFi", "Dang ket noi...");
+    if (alarmCode == 1) show("BAO DONG NUOC!", "Xem app/khoa van");
+    else if (alarmCode == 2) show("CANH BAO", "DOT NHAP!");
+    else if (alarmCode == 3) show("Thu coi bao dong", "");
+    else if (WiFi.status() != WL_CONNECTED) show("Mat WiFi", "Dang ket noi...");
     else if (millis() - lastHostOk > 5000) show("Mat ket noi host", HOST_IP);
     else if (!sensorOk) show("Khong thay van tay", "Cho lenh tu web");
     else show("San sang", "Dat ngon tay...");
