@@ -7,3 +7,5 @@
 #define HOST_PORT 8088
 #define READER_KEY "khoa-doc-van-tay"
 #define LOCK_KEY   "khoa-nut-khoa"
+// mat khau MQTT cua board (tai khoan door-01): lay trong data/mqtt/creds.json cua hub
+#define MQTT_PASS "MAT_KHAU_MQTT_DOOR_01"

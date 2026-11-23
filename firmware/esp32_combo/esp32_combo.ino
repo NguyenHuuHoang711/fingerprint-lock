@@ -20,9 +20,76 @@
 #include <Preferences.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
-#include <Adafruit_Fingerprint.h>
 #include "mbedtls/md.h"
+
+// ---------- Mo phong Wokwi (wokwi/README.md): bien dich voi -DWOKWI ----------
+// Wokwi khong co cam bien van tay AS608 -> thay bang 3 nut bam (2 ngon "da biet" + 1 ngon la), cung API.
+// Mang: WiFi "Wokwi-GUEST"; broker = may that qua Private Gateway (host.wokwi.internal).
+#ifdef WOKWI
+#define FINGERPRINT_OK 0x00
+#define FINGERPRINT_NOFINGER 0x02
+#define FINGERPRINT_IMAGEFAIL 0x03
+#define FINGERPRINT_ENROLLMISMATCH 0x0A
+#define FINGERPRINT_NOTFOUND 0x09
+#define FINGERPRINT_BADLOCATION 0x0B
+const int SIM_BTN_A = 32, SIM_BTN_B = 33, SIM_BTN_X = 25;   // ngon A, ngon B, ngon la
+#ifndef SIM_SLOT_A
+#define SIM_SLOT_A 3     // o tren "cam bien" ung voi ngon A (khop voi van tay da gan trong hub)
+#endif
+#ifndef SIM_SLOT_B
+#define SIM_SLOT_B 4
+#endif
+class SimFinger {
+ public:
+  uint16_t fingerID = 0, confidence = 0, templateCount = 0;
+  char db[128] = {0};          // o -> ngon ('A','B','X'), 0 = trong
+  char buf[3] = {0, 0, 0};     // 2 bo dem anh
+  char img = 0;
+  void begin(uint32_t) {
+    pinMode(SIM_BTN_A, INPUT_PULLUP); pinMode(SIM_BTN_B, INPUT_PULLUP); pinMode(SIM_BTN_X, INPUT_PULLUP);
+    db[SIM_SLOT_A] = 'A'; db[SIM_SLOT_B] = 'B';
+  }
+  bool verifyPassword() { return true; }
+  uint8_t getImage() {
+    img = !digitalRead(SIM_BTN_A) ? 'A' : !digitalRead(SIM_BTN_B) ? 'B' : !digitalRead(SIM_BTN_X) ? 'X' : 0;
+    return img ? FINGERPRINT_OK : FINGERPRINT_NOFINGER;
+  }
+  uint8_t image2Tz(uint8_t slot = 1) { if (!img) return FINGERPRINT_IMAGEFAIL; buf[slot] = img; return FINGERPRINT_OK; }
+  uint8_t createModel() { return buf[1] && buf[1] == buf[2] ? FINGERPRINT_OK : FINGERPRINT_ENROLLMISMATCH; }
+  uint8_t storeModel(uint16_t id) { if (id < 1 || id > 127) return FINGERPRINT_BADLOCATION; db[id] = buf[1]; return FINGERPRINT_OK; }
+  uint8_t loadModel(uint16_t id) { return id < 128 && db[id] ? FINGERPRINT_OK : FINGERPRINT_BADLOCATION; }
+  uint8_t deleteModel(uint16_t id) { if (id < 128) db[id] = 0; return FINGERPRINT_OK; }
+  uint8_t emptyDatabase() { memset(db, 0, sizeof(db)); return FINGERPRINT_OK; }
+  uint8_t getTemplateCount() { templateCount = 0; for (int i = 1; i < 128; i++) templateCount += db[i] != 0; return FINGERPRINT_OK; }
+  uint8_t fingerSearch() {
+    for (int i = 1; i < 128; i++) if (db[i] && db[i] == buf[1]) { fingerID = i; confidence = 140; return FINGERPRINT_OK; }
+    return FINGERPRINT_NOTFOUND;
+  }
+};
+#else
+#include <Adafruit_Fingerprint.h>
+#endif
+
+#if __has_include("secrets.h")
 #include "secrets.h"
+#else
+// Ban Wokwi tren web: KHONG dua bi mat that len mang. Gia tri gia -> mach van chay, hub se tu choi chu ky.
+#define WIFI_SSID "Wokwi-GUEST"
+#define WIFI_PASS ""
+#define HOST_IP "host.wokwi.internal"
+#define HOST_PORT 8088
+#define READER_KEY "doi-trong-secrets-h"
+#define LOCK_KEY "doi-trong-secrets-h"
+#define MQTT_PASS "doi-trong-secrets-h"
+#endif
+#ifdef WOKWI
+#undef WIFI_SSID
+#undef WIFI_PASS
+#undef HOST_IP
+#define WIFI_SSID "Wokwi-GUEST"
+#define WIFI_PASS ""
+#define HOST_IP "host.wokwi.internal"
+#endif
 
 const int FP_RX_PIN = 16;
 const int FP_TX_PIN = 17;
@@ -50,7 +117,11 @@ const int CONFIDENCE_MIN = 50;   // AS608 da tu loc khop; nguong nay chi chan kh
 const int MAX_FAILS = 3;
 
 LiquidCrystal_I2C lcd(0x27, 16, 2);
+#ifdef WOKWI
+SimFinger finger;
+#else
 Adafruit_Fingerprint finger(&Serial2);
+#endif
 Preferences prefs;
 
 bool sensorOk = false;
@@ -182,7 +253,11 @@ bool mqttEnsure() {
   if (mqtt.connected()) return true;
   if (WiFi.status() != WL_CONNECTED || millis() - mqttTry < 3000) return false;
   mqttTry = millis();
+#ifdef WOKWI
+  mqtt.setId(String(DEVICE_ID) + "-wokwi");     // khong da board that ra khoi broker (cung ten dang nhap)
+#else
   mqtt.setId(DEVICE_ID);
+#endif
   mqtt.setUsernamePassword(DEVICE_ID, MQTT_PASS);
   mqtt.setKeepAliveInterval(15 * 1000L);
   mqtt.setConnectionTimeout(4000);
@@ -595,7 +670,9 @@ void setup() {
   ledcAttach(LIGHT_PIN, 5000, 8);   // den phong: PWM 5 kHz, 8 bit
   ledcWrite(LIGHT_PIN, 0);
 
+#ifndef WOKWI
   Serial2.begin(57600, SERIAL_8N1, FP_RX_PIN, FP_TX_PIN);
+#endif
   finger.begin(57600);
   delay(500);
   if (finger.verifyPassword()) {
@@ -616,7 +693,11 @@ void setup() {
   show("Dang ket noi", "WiFi...");
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("khoa-combo");
+#ifdef WOKWI
+  WiFi.begin(WIFI_SSID, WIFI_PASS, 6);          // Wokwi-GUEST o kenh 6 -> noi nhanh
+#else
   WiFi.begin(WIFI_SSID, WIFI_PASS);
+#endif
   unsigned long t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) delay(300);
   if (WiFi.status() == WL_CONNECTED) {

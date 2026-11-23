@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "author": "Nha An Toan",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd",
+      "top": -150,
+      "left": 120,
+      "attrs": {
+        "pins": "i2c",
+        "i2cAddress": "0x27"
+      }
+    },
+    {
+      "type": "wokwi-relay-module",
+      "id": "relay",
+      "top": 40,
+      "left": 260,
+      "attrs": {
+        "transistor": "pnp"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledDoor",
+      "top": -10,
+      "left": 430,
+      "attrs": {
+        "color": "red",
+        "label": "KHOA MO"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 60,
+      "left": 420,
+      "rotate": 90,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledLight",
+      "top": 150,
+      "left": 250,
+      "attrs": {
+        "color": "yellow",
+        "label": "DEN PHONG (GPIO23)"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 200,
+      "left": 200,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledSend",
+      "top": 150,
+      "left": 330,
+      "attrs": {
+        "color": "blue",
+        "label": "LED GUI (GPIO18)"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r3",
+      "top": 230,
+      "left": 280,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz",
+      "top": 140,
+      "left": 410,
+      "attrs": {
+        "volume": "0.3"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnA",
+      "top": -20,
+      "left": -210,
+      "attrs": {
+        "color": "green",
+        "label": "Ngon A (da dang ky)",
+        "key": "a"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnB",
+      "top": 50,
+      "left": -210,
+      "attrs": {
+        "color": "blue",
+        "label": "Ngon B (da dang ky)",
+        "key": "b"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btnX",
+      "top": 120,
+      "left": -210,
+      "attrs": {
+        "color": "red",
+        "label": "Ngon la",
+        "key": "x"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "lcd:SDA",
+      "esp:21",
+      "green",
+      []
+    ],
+    [
+      "lcd:SCL",
+      "esp:22",
+      "purple",
+      []
+    ],
+    [
+      "lcd:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "lcd:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "relay:IN",
+      "esp:26",
+      "orange",
+      []
+    ],
+    [
+      "relay:VCC",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relay:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "relay:COM",
+      "esp:5V",
+      "red",
+      []
+    ],
+    [
+      "relay:NO",
+      "r1:1",
+      "orange",
+      []
+    ],
+    [
+      "r1:2",
+      "ledDoor:A",
+      "orange",
+      []
+    ],
+    [
+      "ledDoor:C",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "esp:23",
+      "r2:1",
+      "yellow",
+      []
+    ],
+    [
+      "r2:2",
+      "ledLight:A",
+      "yellow",
+      []
+    ],
+    [
+      "ledLight:C",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "esp:18",
+      "r3:1",
+      "blue",
+      []
+    ],
+    [
+      "r3:2",
+      "ledSend:A",
+      "blue",
+      []
+    ],
+    [
+      "ledSend:C",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "bz:2",
+      "esp:19",
+      "magenta",
+      []
+    ],
+    [
+      "bz:1",
+      "esp:GND.3",
+      "black",
+      []
+    ],
+    [
+      "btnA:1.r",
+      "esp:32",
+      "green",
+      []
+    ],
+    [
+      "btnA:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnB:1.r",
+      "esp:33",
+      "blue",
+      []
+    ],
+    [
+      "btnB:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btnX:1.r",
+      "esp:25",
+      "red",
+      []
+    ],
+    [
+      "btnX:2.r",
+      "esp:GND.1",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

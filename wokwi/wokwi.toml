@@ -1,0 +1,6 @@
+# Wokwi for VS Code: mo thu muc wokwi/ roi F1 -> "Wokwi: Start Simulator"
+# Firmware build bang ./build.sh (bien dich firmware/esp32_combo voi -DWOKWI)
+[wokwi]
+version = 1
+firmware = 'build/esp32_combo.ino.bin'
+elf = 'build/esp32_combo.ino.elf'
