@@ -3,236 +3,418 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0e14">
+<meta name="theme-color" content="#0a0d14">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nhà An Toàn">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
-<title>Khóa vân tay</title>
+<title>Nhà An Toàn</title>
 <style>
 :root{
-  --bg:#0b0e14; --bg2:#121722; --card:rgba(255,255,255,.055); --card-b:rgba(255,255,255,.09);
-  --txt:#eef1f6; --mut:#8e98ab; --acc:#4c8dff; --ok:#2ecc71; --bad:#ff5d5d; --warn:#ffb020;
-  --glow:rgba(76,141,255,.35); --r:20px;
+  --bg:#0a0d14; --card:rgba(255,255,255,.05); --card2:rgba(255,255,255,.035); --line:rgba(255,255,255,.08);
+  --txt:#eef1f7; --mut:#8b95a8; --acc:#4c8dff; --acc2:#7b5cff;
+  --ok:#2ecc71; --warn:#ffb020; --orange:#ff8a3d; --bad:#ff5468; --water:#2fc4e8;
+  --glow:rgba(76,141,255,.35); --r:22px; --nav:rgba(12,16,26,.84); --input:rgba(0,0,0,.22);
 }
 @media (prefers-color-scheme: light){
-  :root{--bg:#eef2f8; --bg2:#ffffff; --card:rgba(255,255,255,.85); --card-b:rgba(20,30,60,.08);
-        --txt:#101828; --mut:#667085; --glow:rgba(76,141,255,.25)}
-  body{background:radial-gradient(1200px 600px at 50% -10%,#dbe7ff 0,transparent 60%),var(--bg)!important}
-  nav{background:rgba(255,255,255,.9)!important}
+  :root{--bg:#eef2f8; --card:rgba(255,255,255,.9); --card2:#f4f6fb; --line:rgba(16,24,48,.08);
+        --txt:#0f172a; --mut:#64748b; --nav:rgba(255,255,255,.92); --input:#fff; --glow:rgba(76,141,255,.22)}
+  body{background:radial-gradient(900px 500px at 15% -10%,#d9e6ff 0,transparent 60%),radial-gradient(800px 460px at 100% 0,#d8f4fb 0,transparent 55%),var(--bg)!important}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0}
-body{
-  min-height:100vh; color:var(--txt);
-  font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  background:radial-gradient(1000px 520px at 50% -10%,#1b2a55 0,transparent 60%),var(--bg);
-  padding:env(safe-area-inset-top) 0 calc(86px + env(safe-area-inset-bottom));
-}
-header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 6px;max-width:560px;margin:auto}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
-.brand i{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#4c8dff,#7a5cff)}
-.brand svg{width:20px;height:20px;stroke:#fff}
-.pills{display:flex;gap:8px;align-items:center}
-.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:6px 11px;border-radius:99px;background:var(--card);border:1px solid var(--card-b);color:var(--mut)}
-.dot{width:8px;height:8px;border-radius:50%;background:#667;flex:none}
-.dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(46,204,113,.18)}
-.dot.off{background:var(--bad);box-shadow:0 0 0 4px rgba(255,93,93,.16)}
-main{max-width:560px;margin:auto;padding:0 16px}
-.card{background:var(--card);border:1px solid var(--card-b);border-radius:var(--r);padding:16px;margin:14px 0;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-.sub{color:var(--mut);font-size:13px}
-h2{font-size:15px;margin:0 0 10px;font-weight:650;color:var(--mut);letter-spacing:.2px}
+body{min-height:100vh;color:var(--txt);font:15.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:radial-gradient(900px 500px at 10% -10%,#1a2a58 0,transparent 60%),radial-gradient(800px 460px at 100% -5%,#0f3a4a 0,transparent 55%),var(--bg);
+  padding:env(safe-area-inset-top) 0 calc(92px + env(safe-area-inset-bottom))}
+button{font:inherit;cursor:pointer}
 .hide{display:none!important}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-/* ---- hero ---- */
-.hero{text-align:center;padding:26px 16px 22px;position:relative;overflow:hidden}
-.hero::before{content:"";position:absolute;inset:-40% -20% auto -20%;height:80%;background:radial-gradient(closest-side,var(--halo,rgba(76,141,255,.20)),transparent);transition:background .6s}
-.hero.open{--halo:rgba(46,204,113,.28)}
-.lock{width:112px;height:128px;margin:0 auto 6px;display:block;position:relative;color:var(--mut);transition:color .5s}
+/* ---------- khung ---------- */
+header{position:sticky;top:0;z-index:5;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.hd{display:flex;align-items:center;gap:10px;max-width:1120px;margin:auto;padding:14px 18px 10px}
+.logo{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 6px 18px var(--glow)}
+.hd h1{font-size:18px;margin:0;font-weight:750;letter-spacing:.2px}
+.hd .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;padding:6px 11px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.iconbtn{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);display:grid;place-items:center}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#667;flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(46,204,113,.18)}
+.dot.off{background:var(--bad);box-shadow:0 0 0 4px rgba(255,84,104,.16)}
+.badge{font-size:10.5px;padding:3px 8px;border-radius:99px;font-weight:700;letter-spacing:.4px;white-space:nowrap}
+.b-remote{background:rgba(255,176,32,.16);color:var(--warn)}
+.b-sim{background:rgba(47,196,232,.14);color:var(--water)}
+main{max-width:1120px;margin:auto;padding:0 16px}
+.grid{display:grid;gap:14px}
+@media (min-width:860px){
+  .g2{grid-template-columns:1.1fr .9fr}
+  .g2e{grid-template-columns:1fr 1fr}
+  body{padding-bottom:30px}
+  nav{top:72px;bottom:auto!important;left:50%!important;right:auto!important;transform:translateX(-50%);border-radius:18px;border:1px solid var(--line)!important;width:auto!important;padding:6px!important}
+  nav button{flex:none!important;width:130px;display:flex!important;align-items:center;justify-content:center;gap:8px;font-size:14px!important;padding:9px 0!important}
+  nav button svg{margin:0!important}
+  main{padding-top:64px}
+}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card h2{font-size:13px;margin:0 0 12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.8px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.sub{color:var(--mut);font-size:13px}
+.section{margin:14px 0}
+.link{color:var(--acc);background:none;border:0;padding:0;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0}
+
+/* ---------- tong quan ---------- */
+.hello{padding:6px 2px 2px}
+.hello b{font-size:24px;display:block;font-weight:800;letter-spacing:.2px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tile{position:relative;overflow:hidden;border-radius:var(--r);padding:16px;border:1px solid var(--line);background:var(--card);text-align:left;color:var(--txt);min-height:168px;display:flex;flex-direction:column}
+.tile::before{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:var(--tg,rgba(76,141,255,.22));filter:blur(28px)}
+.tile .ti{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--tb,rgba(76,141,255,.16));color:var(--tc,var(--acc))}
+.tile .ti svg{width:23px;height:23px}
+.tile .tt{margin-top:auto;font-size:13px;color:var(--mut)}
+.tile .tv{font-size:21px;font-weight:800;margin:2px 0}
+.tile .ts{font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.tile.water{--tg:rgba(47,196,232,.22);--tb:rgba(47,196,232,.15);--tc:var(--water)}
+.tile.good .tv{color:var(--ok)} .tile.l1 .tv{color:var(--warn)} .tile.l2 .tv{color:var(--orange)} .tile.l3 .tv,.tile.l4 .tv{color:var(--bad)}
+.tile.l3,.tile.l4{--tg:rgba(255,84,104,.3)}
+.tile.l4{animation:alarm 1.2s infinite}
+@keyframes alarm{50%{border-color:rgba(255,84,104,.8);box-shadow:0 0 0 4px rgba(255,84,104,.15)}}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.qb{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:12px 4px;color:var(--txt);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:7px}
+.qb span.c{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;background:rgba(76,141,255,.14);color:var(--acc)}
+.qb.w span.c{background:rgba(47,196,232,.14);color:var(--water)}
+.qb:disabled{opacity:.45}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{border-radius:16px;padding:12px 6px;text-align:center;background:var(--card2);border:1px solid var(--line)}
+.stat b{display:block;font-size:24px;line-height:1.15}.stat span{font-size:11.5px;color:var(--mut)}
+.stat.o b{color:var(--ok)}.stat.f b{color:var(--bad)}.stat.w b{color:var(--warn)}.stat.n b{color:var(--water)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:92px;margin-top:6px}
+.bars div{flex:1;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--acc),rgba(76,141,255,.35));min-height:3px;position:relative}
+.bars div.f{background:linear-gradient(180deg,var(--bad),rgba(255,84,104,.35))}
+.bars div.z{background:var(--line)}
+.axis{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut);margin-top:5px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mut);text-transform:none;letter-spacing:0;font-weight:500}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* ---------- cua ---------- */
+.hero{text-align:center;padding:26px 16px 20px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:-40% -20% auto -20%;height:80%;background:radial-gradient(closest-side,var(--halo,rgba(76,141,255,.2)),transparent);transition:background .6s}
+.hero.open{--halo:rgba(46,204,113,.3)}
+.lock{width:104px;height:120px;margin:0 auto 4px;display:block;color:var(--mut);transition:color .5s}
 .hero.open .lock{color:var(--ok);animation:pop .5s}
 .shackle{transform-origin:38px 62px;transition:transform .55s cubic-bezier(.3,1.4,.5,1)}
 .hero.open .shackle{transform:translateY(-12px) rotate(-32deg)}
 @keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
-.state{font-size:30px;font-weight:800;letter-spacing:.3px;margin:2px 0}
+.state{font-size:29px;font-weight:800;margin:2px 0}
 .hero.open .state{color:var(--ok)}
-.last{min-height:20px}
-
-/* ---- nut giu de mo ---- */
-.hold{
-  --p:0; position:relative;display:flex;align-items:center;justify-content:center;gap:10px;
-  width:100%;margin-top:18px;padding:19px 16px;border:0;border-radius:18px;color:#fff;font-size:18px;font-weight:700;
-  background:linear-gradient(135deg,#2f7bff,#6b5cff);box-shadow:0 10px 28px var(--glow);
-  user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden;transition:transform .15s,filter .2s;
-}
+.hold{--p:0;position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:18px;padding:18px 16px;border:0;border-radius:18px;color:#fff;font-size:17px;font-weight:700;
+  background:linear-gradient(135deg,#2f7bff,#6b5cff);box-shadow:0 10px 28px var(--glow);user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden;transition:transform .15s}
 .hold::after{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(var(--p)*100%);background:rgba(255,255,255,.28);pointer-events:none}
-.hold:active,.hold.holding{transform:scale(.985)}
-.hold:disabled{background:#394152;box-shadow:none;color:#9aa3b5;filter:none}
+.hold.holding{transform:scale(.985)}
+.hold:disabled{background:#3a4253;box-shadow:none;color:#9aa3b5}
 .hold small{display:block;font-size:12px;font-weight:500;opacity:.85}
-.hold svg{width:22px;height:22px;stroke:#fff;flex:none}
-
-/* ---- thiet bi ---- */
-.dev{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--card-b)}
+.dev{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
 .dev:last-child{border:0;padding-bottom:0}.dev:first-of-type{padding-top:0}
-.dev .ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:rgba(76,141,255,.14);flex:none}
-.dev .ic svg{width:22px;height:22px;stroke:var(--acc)}
-.dev b{display:block;font-size:15px}.dev .r{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.dev .ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:rgba(76,141,255,.14);color:var(--acc);flex:none}
+.dev.w .ic{background:rgba(47,196,232,.14);color:var(--water)}
+.dev b{display:block;font-size:14.5px}.dev .r{margin-left:auto}
+.ids{display:flex;flex-wrap:wrap;gap:8px}
+.id{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card2);border-radius:99px;padding:6px 7px 6px 14px;font-weight:650}
+.id button{border:0;background:rgba(127,127,127,.18);color:var(--txt);border-radius:50%;width:26px;height:26px;font-size:16px;line-height:1}
+.row{display:flex;gap:8px;margin-top:12px}
+input,select{width:100%;padding:13px 14px;font-size:16px;border-radius:14px;border:1px solid var(--line);background:var(--input);color:var(--txt);outline:none}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--glow)}
+.btn{border:0;border-radius:14px;padding:12px 16px;font-size:14.5px;font-weight:650;color:#fff;background:var(--acc);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+.btn.danger{background:var(--bad)}
+.btn.okb{background:var(--ok)}
+.btn.full{width:100%}
+.btn:disabled{opacity:.45}
+.note{font-size:13px;color:var(--mut);line-height:1.5}
 
-/* ---- thong ke ---- */
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.stat{border-radius:16px;padding:13px 8px;text-align:center;background:rgba(255,255,255,.04);border:1px solid var(--card-b)}
-.stat b{display:block;font-size:28px;line-height:1.1}.stat span{font-size:12px;color:var(--mut)}
-.stat.o b{color:var(--ok)}.stat.f b{color:var(--bad)}.stat.w b{color:var(--warn)}
+/* ---------- nuoc ---------- */
+.wtop{display:flex;align-items:center;gap:18px}
+.gauge{width:132px;height:132px;flex:none;position:relative}
+.gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge .gv{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.gauge .gv b{font-size:30px;font-weight:800;display:block;line-height:1}
+.gauge .gv span{font-size:11px;color:var(--mut)}
+.wstate{font-size:25px;font-weight:800;margin:2px 0 4px}
+.lv0{color:var(--ok)}.lv1{color:var(--warn)}.lv2{color:var(--orange)}.lv3,.lv4{color:var(--bad)}
+.ml{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:11px 12px;border-radius:14px;background:var(--card2);border:1px solid var(--line);font-size:13.5px}
+.ml svg{color:var(--acc2);margin-top:1px}
+.acts{margin:10px 0 0;padding:0;list-style:none}
+.acts li{font-size:13.5px;padding:7px 0 7px 22px;position:relative;border-top:1px dashed var(--line)}
+.acts li::before{content:"→";position:absolute;left:2px;color:var(--water);font-weight:700}
+.sensors{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:600px){.sensors{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1000px){.sensors{grid-template-columns:repeat(4,1fr)}}
+.sn{border-radius:16px;padding:11px 12px 8px;background:var(--card2);border:1px solid var(--line);position:relative;overflow:hidden}
+.sn .nm{font-size:12px;color:var(--mut);display:flex;justify-content:space-between;gap:6px}
+.sn .vl{font-size:20px;font-weight:750;margin:2px 0 0;font-variant-numeric:tabular-nums}
+.sn .vl small{font-size:11px;color:var(--mut);font-weight:500;margin-left:3px}
+.sn svg{width:100%;height:30px;display:block;margin-top:4px}
+.sn.hi{border-color:rgba(255,176,32,.55)} .sn.hi .vl{color:var(--warn)}
+.sn.xx{border-color:rgba(255,84,104,.6)} .sn.xx .vl{color:var(--bad)}
+.dev-tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;background:rgba(127,127,127,.15);color:var(--mut)}
+.ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ctl .cb{border-radius:16px;padding:13px;border:1px solid var(--line);background:var(--card2);text-align:left;color:var(--txt)}
+.ctl .cb b{display:block;font-size:15px;margin-top:6px}
+.ctl .cb span{font-size:12px;color:var(--mut)}
+.ctl .cb .ci{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(47,196,232,.14);color:var(--water)}
+.ctl .cb.red .ci{background:rgba(255,84,104,.15);color:var(--bad)}
+.ctl .cb.grn .ci{background:rgba(46,204,113,.15);color:var(--ok)}
+.ctl .cb:disabled{opacity:.45}
+.offcard{padding:30px 10px;text-align:center}
 
-/* ---- dong thoi gian ---- */
-.day{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px;margin:14px 0 6px}
+/* ---------- lich su ---------- */
+.chips{display:flex;gap:8px;overflow-x:auto;margin:2px 0 12px;padding-bottom:2px;scrollbar-width:none}
+.chip{padding:8px 15px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-size:14px;white-space:nowrap}
+.chip.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+.day{font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px;margin:14px 0 4px}
 .day:first-child{margin-top:0}
-.ev{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--card-b)}
+.ev{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
 .ev:last-child{border:0}
-.ev .b{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.07)}
-.ev .b svg{width:18px;height:18px;stroke:currentColor}
+.ev .b{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:rgba(127,127,127,.12);color:var(--mut);position:relative}
+.ev .b svg{width:18px;height:18px}
+.ev .b .src{position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:6px;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line)}
+.ev .b .src svg{width:10px;height:10px}
 .ev.open .b{background:rgba(46,204,113,.16);color:var(--ok)}
-.ev.fail .b{background:rgba(255,93,93,.16);color:var(--bad)}
+.ev.fail .b{background:rgba(255,84,104,.16);color:var(--bad)}
 .ev.warn .b{background:rgba(255,176,32,.16);color:var(--warn)}
-.ev.info .b{color:var(--mut)}
-.ev .tx{flex:1;font-size:14.5px;min-width:0;overflow-wrap:anywhere}
+.ev .tx{flex:1;font-size:14px;min-width:0;overflow-wrap:anywhere}
 .ev .tm{font-size:12px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums;padding-top:2px}
 .empty{padding:18px 0;text-align:center;color:var(--mut);font-size:14px}
 
-/* ---- loc, input, nut ---- */
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 12px}
-.chip{padding:8px 15px;border-radius:99px;border:1px solid var(--card-b);background:var(--card);color:var(--mut);font-size:14px}
-.chip.sel{background:var(--acc);border-color:var(--acc);color:#fff}
-input{width:100%;padding:14px 15px;font-size:16px;border-radius:14px;border:1px solid var(--card-b);background:rgba(0,0,0,.18);color:var(--txt);outline:none}
-input:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--glow)}
-@media (prefers-color-scheme: light){input{background:#fff}}
-.btn{border:0;border-radius:14px;padding:13px 18px;font-size:15px;font-weight:650;color:#fff;background:var(--acc)}
-.btn.ghost{background:rgba(255,255,255,.08);color:var(--txt)}
-.btn.full{width:100%}
-.ids{display:flex;flex-wrap:wrap;gap:8px}
-.id{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--card-b);background:rgba(255,255,255,.05);border-radius:99px;padding:7px 8px 7px 14px;font-weight:600}
-.id button{border:0;background:rgba(255,255,255,.1);color:var(--txt);border-radius:50%;width:26px;height:26px;font-size:16px;line-height:1}
-.row{display:flex;gap:8px;margin-top:12px}
-
-/* ---- dang nhap ---- */
-.login{text-align:center;padding:30px 20px;margin-top:6vh}
-.login .lk{width:70px;height:80px;margin:0 auto 10px;color:var(--acc)}
-.login h1{font-size:22px;margin:4px 0 4px}
-.login .f{position:relative;margin:18px 0 12px}
+/* ---------- dang nhap, sheet, nav ---------- */
+.login{max-width:400px;margin:9vh auto 0;text-align:center;padding:30px 22px}
+.login .lg{width:74px;height:74px;border-radius:24px;margin:0 auto 14px;display:grid;place-items:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 14px 36px var(--glow)}
+.login .lg svg{width:38px;height:38px}
+.login h1{font-size:24px;margin:0 0 4px}
+.login .f{position:relative;margin:20px 0 12px}
 .login .f button{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mut);padding:8px;font-size:13px}
-
-/* ---- thanh duoi, thong bao ---- */
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));
-    background:rgba(14,18,28,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--card-b)}
-nav button{flex:1;max-width:180px;border:0;background:none;color:var(--mut);padding:8px 0 6px;font-size:12px;border-radius:14px;transition:.2s}
-nav button svg{width:23px;height:23px;display:block;margin:0 auto 3px;stroke:currentColor}
-nav button.sel{color:var(--acc);background:rgba(76,141,255,.12)}
-#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;
-  background:#1d2433;color:#fff;border:1px solid rgba(255,255,255,.12);padding:12px 18px;border-radius:14px;font-size:14px;transition:.3s;max-width:88vw;z-index:9;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.feat{display:flex;justify-content:center;gap:16px;margin-top:20px;font-size:12px;color:var(--mut)}
+.feat span{display:flex;align-items:center;gap:5px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:center;gap:2px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));
+    background:var(--nav);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+nav button{flex:1;max-width:150px;border:0;background:none;color:var(--mut);padding:7px 0 5px;font-size:11.5px;border-radius:14px;transition:.2s;position:relative}
+nav button svg{width:23px;height:23px;display:block;margin:0 auto 3px}
+nav button.sel{color:var(--acc);background:rgba(76,141,255,.13)}
+nav button .nb{position:absolute;top:3px;right:calc(50% - 20px);width:9px;height:9px;border-radius:50%;background:var(--bad);border:2px solid var(--bg)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:8;opacity:0;pointer-events:none;transition:.25s}
+.scrim.show{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:9;max-width:560px;margin:auto;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;
+  padding:10px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.9,.3,1);max-height:88vh;overflow:auto}
+.sheet.show{transform:none}
+.sheet .grab{width:42px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 14px}
+.sheet h3{margin:0 0 12px;font-size:18px}
+.set{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.set:last-child{border:0}
+.set div{flex:1}.set b{display:block;font-size:14.5px}
+.sw{width:48px;height:28px;border-radius:99px;background:rgba(127,127,127,.35);position:relative;border:0;flex:none;transition:.2s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:var(--ok)}.sw.on::after{left:23px}
+#toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:#1d2433;color:#fff;border:1px solid rgba(255,255,255,.12);padding:12px 18px;border-radius:14px;font-size:14px;transition:.3s;max-width:88vw;z-index:10;box-shadow:0 12px 30px rgba(0,0,0,.4)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.err{background:#5a1f26}
-.note{font-size:13px;color:var(--mut);line-height:1.5}
-.badge{font-size:11px;padding:3px 8px;border-radius:99px;background:rgba(255,176,32,.16);color:var(--warn);font-weight:600}
+.banner{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:rgba(255,84,104,.14);border:1px solid rgba(255,84,104,.4);color:var(--txt);font-size:14px;margin:12px 0 0}
+.banner svg{color:var(--bad)}
 </style>
 </head>
 <body>
 
-<header>
-  <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></i>Khóa vân tay</div>
-  <div class="pills"><span class="badge hide" id="remote">TỪ XA · HTTPS</span><span class="pill"><span class="dot" id="cdot"></span><span id="conn">…</span></span></div>
+<header id="hdr" class="hide">
+  <div class="hd">
+    <div class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 13c-1.2 1.6-2 2.8-2 3.8a2 2 0 0 0 4 0c0-1-.8-2.2-2-3.8z"/></svg></div>
+    <h1>Nhà An Toàn</h1>
+    <span class="badge b-remote hide" id="remote">TỪ XA</span>
+    <span class="sp"></span>
+    <span class="pill"><span class="dot" id="cdot"></span><span id="conn">…</span></span>
+    <button class="iconbtn" id="openSet" aria-label="Cài đặt"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
 </header>
 
 <main>
-
-  <!-- Đăng nhập -->
+  <!-- ĐĂNG NHẬP -->
   <section id="login" class="card login hide">
-    <svg class="lk" viewBox="0 0 120 140" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"><path d="M38 62V44a22 22 0 0 1 44 0v18"/><rect x="24" y="60" width="72" height="62" rx="14" fill="currentColor" fill-opacity=".15"/><circle cx="60" cy="88" r="6" fill="currentColor"/></svg>
-    <h1>Nhập mã PIN</h1>
-    <div class="sub">Mã được đặt trong <b>config.json</b> của host</div>
+    <div class="lg"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 13c-1.2 1.6-2 2.8-2 3.8a2 2 0 0 0 4 0c0-1-.8-2.2-2-3.8z"/></svg></div>
+    <h1>Nhà An Toàn</h1>
+    <div class="sub">Cửa vân tay và giám sát nước trong một app</div>
     <div class="f"><input id="pin" type="password" autocomplete="current-password" placeholder="Mã PIN" aria-label="Mã PIN"><button id="eye" type="button">Hiện</button></div>
     <button class="btn full" id="pinBtn">Đăng nhập</button>
     <div class="note" id="loginMsg" style="margin-top:12px"></div>
+    <div class="feat"><span><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Cửa</span><span><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 3c-3 4.2-5 7.2-5 10a5 5 0 0 0 10 0c0-2.8-2-5.8-5-10z"/></svg>Nước</span><span><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Lịch sử</span></div>
   </section>
 
-  <!-- Điều khiển -->
+  <!-- TỔNG QUAN -->
   <section id="p-home" class="hide">
-    <div class="card hero" id="hero">
-      <svg class="lock" viewBox="0 0 120 140" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" aria-hidden="true">
-        <path class="shackle" d="M38 62V44a22 22 0 0 1 44 0v18"/>
-        <rect x="24" y="60" width="72" height="62" rx="14" fill="currentColor" fill-opacity=".16"/>
-        <circle cx="60" cy="86" r="6.5" fill="currentColor" stroke="none"/><path d="M60 90v14" stroke-width="7"/>
-      </svg>
-      <div class="state" id="state">Đang khóa</div>
-      <div class="sub last" id="last">Chưa có lần mở nào</div>
-      <button class="hold" id="hold" aria-label="Giữ để mở khóa">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c0 3-1 5-2.5 7M8.5 7.5A5 5 0 0 1 17 11c0 1.5-.2 3-.7 4.4M5 11a7 7 0 0 1 1-3.6M12 14.5c0 1.3-.3 2.6-.8 3.8"/></svg>
-        <span id="holdTx">Giữ để mở khóa<small>giữ ngón tay khoảng 1 giây</small></span>
-      </button>
-    </div>
-
-    <div class="card">
-      <h2>Thiết bị</h2>
-      <div class="dev"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c0 3-1 5-2.5 7M8.5 7.5A5 5 0 0 1 17 11c0 1.5-.2 3-.7 4.4M5 11a7 7 0 0 1 1-3.6"/></svg></div>
-        <div><b>Nút quét vân tay</b><span class="sub" id="tA">–</span></div><div class="r"><span class="dot" id="dA"></span></div></div>
-      <div class="dev"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
-        <div><b>Nút khóa (relay)</b><span class="sub" id="tB">–</span></div><div class="r"><span class="dot" id="dB"></span></div></div>
-    </div>
-
-    <div class="card">
-      <h2>Hôm nay</h2>
-      <div class="stats">
-        <div class="stat o"><b id="cOpen">0</b><span>Lần mở</span></div>
-        <div class="stat f"><b id="cFail">0</b><span>Vân tay sai</span></div>
-        <div class="stat w"><b id="cWarn">0</b><span>Cảnh báo</span></div>
+    <div class="hello section"><span class="sub" id="today"></span><b id="greet">Xin chào</b></div>
+    <div class="banner hide" id="alarmBanner"><svg class="i" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.1"/></svg><span id="alarmText"></span></div>
+    <div class="grid g2 section">
+      <div class="grid" style="gap:14px">
+        <div class="tiles">
+          <button class="tile" id="tileDoor" data-go="door">
+            <div class="ti"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+            <div class="tt">Cửa chính</div><div class="tv" id="tdState">–</div><div class="ts"><span class="dot" id="tdDot"></span><span id="tdSub">–</span></div>
+          </button>
+          <button class="tile water" id="tileWater" data-go="water">
+            <div class="ti"><svg class="i" viewBox="0 0 24 24"><path d="M12 3c-3 4.2-5 7.2-5 10a5 5 0 0 0 10 0c0-2.8-2-5.8-5-10z"/></svg></div>
+            <div class="tt">Nguồn nước</div><div class="tv" id="twState">–</div><div class="ts"><span class="dot" id="twDot"></span><span id="twSub">–</span></div>
+          </button>
+        </div>
+        <div class="quick">
+          <button class="qb" id="qOpen"><span class="c"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg></span>Mở cửa</button>
+          <button class="qb w" id="qValve"><span class="c"><svg class="i" viewBox="0 0 24 24"><path d="M4 12h16M12 12V6M9 6h6"/><path d="M4 9v6M20 9v6"/></svg></span><span id="qValveTx">Van nước</span></button>
+          <button class="qb w" id="qMute"><span class="c"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span><span id="qMuteTx">Còi báo</span></button>
+          <button class="qb" data-go="hist"><span class="c"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Lịch sử</button>
+        </div>
+        <div class="card">
+          <h2>Hoạt động 24 giờ<span class="sp"></span><span class="legend"><span><i style="background:var(--acc)"></i>Mở cửa</span><span><i style="background:var(--bad)"></i>Sai</span></span></h2>
+          <div class="bars" id="bars"></div>
+          <div class="axis"><span>-24h</span><span>-18h</span><span>-12h</span><span>-6h</span><span>bây giờ</span></div>
+        </div>
+      </div>
+      <div class="grid" style="gap:14px;align-content:start">
+        <div class="card">
+          <h2>Hôm nay</h2>
+          <div class="stats">
+            <div class="stat o"><b id="cOpen">0</b><span>Lần mở</span></div>
+            <div class="stat f"><b id="cFail">0</b><span>Vân tay sai</span></div>
+            <div class="stat w"><b id="cWarn">0</b><span>Cảnh báo</span></div>
+            <div class="stat n"><b id="cWater">0</b><span>Sự kiện nước</span></div>
+          </div>
+        </div>
+        <div class="card"><h2>Cần chú ý<span class="sp"></span><button class="link" data-go="hist">Xem tất cả</button></h2><div id="attn"></div></div>
       </div>
     </div>
-
-    <div class="card"><h2>Gần đây</h2><div id="recent"></div></div>
   </section>
 
-  <!-- Lịch sử -->
+  <!-- CỬA -->
+  <section id="p-door" class="hide">
+    <div class="grid g2e section">
+      <div class="card hero" id="hero">
+        <svg class="lock" viewBox="0 0 120 140" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" aria-hidden="true">
+          <path class="shackle" d="M38 62V44a22 22 0 0 1 44 0v18"/>
+          <rect x="24" y="60" width="72" height="62" rx="14" fill="currentColor" fill-opacity=".16"/>
+          <circle cx="60" cy="86" r="6.5" fill="currentColor" stroke="none"/><path d="M60 90v14" stroke-width="7"/>
+        </svg>
+        <div class="state" id="state">Đang khóa</div>
+        <div class="sub" id="last">Chưa có lần mở nào</div>
+        <button class="hold" id="hold" aria-label="Giữ để mở khóa">
+          <svg class="i" viewBox="0 0 24 24" style="width:22px;height:22px"><path d="M12 11c0 3-1 5-2.5 7M8.5 7.5A5 5 0 0 1 17 11c0 1.5-.2 3-.7 4.4M5 11a7 7 0 0 1 1-3.6M12 14.5c0 1.3-.3 2.6-.8 3.8"/></svg>
+          <span id="holdTx">Giữ để mở khóa<small>giữ khoảng 1 giây</small></span>
+        </button>
+      </div>
+      <div class="grid" style="gap:14px;align-content:start">
+        <div class="card">
+          <h2>Thiết bị cửa</h2>
+          <div class="dev"><div class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M12 11c0 3-1 5-2.5 7M8.5 7.5A5 5 0 0 1 17 11c0 1.5-.2 3-.7 4.4M5 11a7 7 0 0 1 1-3.6"/></svg></div>
+            <div><b>Đầu đọc vân tay</b><span class="sub" id="tA">–</span></div><div class="r"><span class="dot" id="dA"></span></div></div>
+          <div class="dev"><div class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+            <div><b>Bộ khóa (relay)</b><span class="sub" id="tB">–</span></div><div class="r"><span class="dot" id="dB"></span></div></div>
+        </div>
+        <div class="card">
+          <h2>Vân tay được phép mở</h2>
+          <div class="ids" id="ids"></div>
+          <div id="adminBox"><div class="row"><input id="newId" inputmode="numeric" placeholder="Thêm ID (1–127)" aria-label="ID mới"><button class="btn" id="addId">Thêm</button></div></div>
+          <div class="note hide" id="adminOff" style="margin-top:12px">Đang truy cập từ xa: chỉ đổi được danh sách này trong mạng nội bộ.</div>
+          <div class="note" style="margin-top:12px">Đăng ký vân tay mới trên board: gõ <b>e&lt;số&gt;</b> (ví dụ <b>e4</b>) trong Serial Monitor, rồi thêm ID vào đây.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card section"><h2>Lịch sử cửa</h2><div id="doorEv"></div></div>
+  </section>
+
+  <!-- NƯỚC -->
+  <section id="p-water" class="hide">
+    <div class="card section offcard hide" id="wOff">
+      <svg class="i" viewBox="0 0 24 24" style="width:40px;height:40px;color:var(--mut)"><path d="M12 3c-3 4.2-5 7.2-5 10a5 5 0 0 0 10 0c0-2.8-2-5.8-5-10z"/><path d="M4 4l16 16"/></svg>
+      <h3 style="margin:10px 0 4px">Module nước chưa kết nối</h3>
+      <div class="note">Chạy module nước trên máy host (<b>run</b> sẽ tự bật nếu đã cài). Hub chỉ hiển thị khi module trả lời.</div>
+    </div>
+    <div id="wOn">
+      <div class="grid g2 section">
+        <div class="card">
+          <h2>Tình trạng nước<span class="sp"></span><span class="badge b-sim hide" id="wSim">DỮ LIỆU MÔ PHỎNG</span></h2>
+          <div class="wtop">
+            <div class="gauge">
+              <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="11"/>
+                <circle id="gArc" cx="60" cy="60" r="50" fill="none" stroke="var(--ok)" stroke-width="11" stroke-linecap="round" style="stroke-dasharray:0 400;transition:stroke-dasharray .8s,stroke .5s"/></svg>
+              <div class="gv"><div><b id="gVal">–</b><span>điểm bất thường</span></div></div>
+            </div>
+            <div style="min-width:0">
+              <div class="sub">Mức hiện tại</div>
+              <div class="wstate" id="wState">–</div>
+              <div class="sub" id="wFactors"></div>
+            </div>
+          </div>
+          <div class="ml"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6M10 3v4l-5 9a3 3 0 0 0 2.6 4.5h8.8A3 3 0 0 0 19 16l-5-9V3"/></svg>
+            <div><b>Mô hình AI chẩn đoán:</b> <span id="wMl">–</span><div class="sub" id="wMlTop"></div></div></div>
+          <ul class="acts" id="wActs"></ul>
+        </div>
+        <div class="card">
+          <h2>Điều khiển</h2>
+          <div class="ctl">
+            <button class="cb" id="cValve"><div class="ci"><svg class="i" viewBox="0 0 24 24"><path d="M4 12h16M12 12V6M9 6h6"/><path d="M4 9v6M20 9v6"/></svg></div><b id="cValveB">Van</b><span id="cValveS">–</span></button>
+            <button class="cb" id="cAuto"><div class="ci"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></div><b>Tự động</b><span id="cAutoS">–</span></button>
+            <button class="cb" id="cMute"><div class="ci"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></div><b id="cMuteB">Còi</b><span id="cMuteS">–</span></button>
+            <button class="cb" id="cSample"><div class="ci"><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6M10 3v12a2 2 0 0 0 4 0V3"/><path d="M10 10h4"/></svg></div><b id="cSampleB">Lấy mẫu</b><span id="cSampleS">–</span></button>
+          </div>
+          <div class="note" id="wReason" style="margin-top:12px"></div>
+          <div id="scnBox" style="margin-top:14px">
+            <div class="sub" style="margin-bottom:6px">Thử kịch bản (mô phỏng, chỉ trong mạng nội bộ)</div>
+            <div class="row" style="margin:0"><select id="scn" aria-label="Kịch bản"></select><button class="btn ghost" id="scnGo">Chạy</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="card section"><h2>Chỉ số cảm biến<span class="sp"></span><span class="sub" style="text-transform:none;letter-spacing:0;font-weight:500">~40 giây gần nhất</span></h2><div class="sensors" id="sensors"></div></div>
+      <div class="card section"><h2>Lịch sử nước</h2><div id="waterEv"></div></div>
+    </div>
+  </section>
+
+  <!-- LỊCH SỬ -->
   <section id="p-hist" class="hide">
-    <div class="chips" id="chips">
+    <div class="chips section" id="chips">
       <button class="chip sel" data-k="all">Tất cả</button>
+      <button class="chip" data-k="door">Cửa</button>
+      <button class="chip" data-k="water">Nước</button>
       <button class="chip" data-k="open">Mở cửa</button>
-      <button class="chip" data-k="fail">Sai</button>
-      <button class="chip" data-k="warn">Cảnh báo</button>
+      <button class="chip" data-k="alert">Cảnh báo &amp; sai</button>
     </div>
     <div class="card"><div id="hist"></div></div>
   </section>
-
-  <!-- Vân tay -->
-  <section id="p-fp" class="hide">
-    <div class="card">
-      <h2>ID vân tay được phép mở khóa</h2>
-      <div class="note" style="margin-bottom:12px">Vân tay có ID ngoài danh sách vẫn được cảm biến nhận, nhưng khóa sẽ không mở.</div>
-      <div class="ids" id="ids"></div>
-      <div id="adminBox">
-        <div class="row"><input id="newId" inputmode="numeric" placeholder="Thêm ID (1–127)" aria-label="ID mới"><button class="btn" id="addId">Thêm</button></div>
-      </div>
-      <div class="note hide" id="adminOff" style="margin-top:12px">🔒 Đang truy cập từ xa: chỉ đổi được danh sách này khi bạn kết nối trong mạng nội bộ.</div>
-    </div>
-    <div class="card note">Đăng ký vân tay mới làm trên board: gõ <b>e&lt;số&gt;</b> (ví dụ <b>e4</b>) trong Serial Monitor, sau đó thêm ID đó vào danh sách ở trên.</div>
-    <div class="card"><button class="btn ghost full" id="logout">Đăng xuất</button></div>
-  </section>
-
 </main>
 
 <nav id="nav" class="hide">
-  <button data-p="home" class="sel"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Điều khiển</button>
-  <button data-p="hist"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Lịch sử</button>
-  <button data-p="fp"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11c0 3-1 5-2.5 7M8.5 7.5A5 5 0 0 1 17 11c0 1.5-.2 3-.7 4.4M5 11a7 7 0 0 1 1-3.6"/></svg>Vân tay</button>
+  <button data-p="home" class="sel"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Tổng quan</button>
+  <button data-p="door"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Cửa</button>
+  <button data-p="water"><svg class="i" viewBox="0 0 24 24"><path d="M12 3c-3 4.2-5 7.2-5 10a5 5 0 0 0 10 0c0-2.8-2-5.8-5-10z"/></svg>Nước<span class="nb hide" id="wDot"></span></button>
+  <button data-p="hist"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Lịch sử</button>
 </nav>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Cài đặt">
+  <div class="grab"></div>
+  <h3>Cài đặt</h3>
+  <div class="set"><div><b>Thông báo trên máy</b><span class="sub">Báo khi có vân tay lạ, cảnh báo nước (lúc app đang mở)</span></div><button class="sw" id="swNotif" aria-label="Thông báo"></button></div>
+  <div class="set"><div><b>Rung khi thao tác</b><span class="sub">Phản hồi khi giữ nút mở cửa</span></div><button class="sw" id="swVib" aria-label="Rung"></button></div>
+  <div class="set"><div><b>Cài lên màn hình chính</b><span class="sub" id="installTx">Mở menu trình duyệt → "Thêm vào màn hình chính"</span></div><button class="btn ghost hide" id="installBtn">Cài</button></div>
+  <div class="set"><div><b>Kết nối</b><span class="sub" id="connInfo">–</span></div></div>
+  <button class="btn ghost full" id="logout" style="margin-top:14px">Đăng xuất</button>
+</div>
 <div id="toast" role="status"></div>
 
 <script>
 const $ = id => document.getElementById(id);
 let pin = localStorage.getItem('pin') || '';
-let page = 'home', filter = 'all', allowed = [], canOpen = true, canAdmin = true, fast = 0;
+let page = ['home','door','water','hist'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home', filter = 'all', allowed = [], canOpen = true, canAdmin = true, fast = 0;
+let S = null, W = null, H = [], lastSeen = +(localStorage.getItem('seen') || 0), hTimer = 0;
+const pref = k => localStorage.getItem(k) === '1';
 
-/* ---------- tien ich ---------- */
-const hdr = () => ({'X-Pin': pin});
+/* ---------- tiện ích ---------- */
 function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 const hm  = ts => new Date(ts*1000).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
 const hms = ts => new Date(ts*1000).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -244,114 +426,251 @@ function dayLabel(ts){
 }
 let toastT;
 function toast(msg, err){ const t=$('toast'); t.textContent=msg; t.className='show'+(err?' err':''); clearTimeout(toastT); toastT=setTimeout(()=>t.className='',2600); }
-const buzz = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
+const buzz = p => { if (!pref('vib') && localStorage.getItem('vib') !== null) return; try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
 
-/* dich nhat ky cua host sang tieng Viet co dau */
+/* nhật ký của hub → tiếng Việt có dấu */
 const MAP = [
-  [/^Van tay sai/i,                           ()=>'Vân tay không khớp'],
-  [/^Van tay ID (\d+) khong nam trong/i,       m=>`Vân tay ID ${m[1]} không được phép`],
+  [/^Van tay sai/i,                               ()=>'Vân tay không khớp'],
+  [/^Van tay ID (\d+) khong nam trong/i,          m=>`Vân tay ID ${m[1]} không được phép`],
   [/^Lenh mo cua #\d+ \(van tay ID (\d+), tin cay (\d+)\)/i, m=>`Mở cửa bằng vân tay ID ${m[1]} (tin cậy ${m[2]})`],
-  [/^Lenh mo cua #\d+ \(tu xa/i,               ()=>'Mở cửa từ xa qua app'],
-  [/^Lenh mo cua #\d+ \(app/i,                 ()=>'Mở cửa từ app (mạng nội bộ)'],
-  [/^Lenh mo cua #\d+ \(web/i,                 ()=>'Mở cửa từ app'],
-  [/^Khoa da mo/i,                             ()=>'Khóa đã mở'],
-  [/sai chu ky/i,                              ()=>'Cảnh báo: tin nhắn sai chữ ký (có thể bị giả mạo)'],
-  [/nhap sai PIN|sai PIN nhieu/i,              m=>'Cảnh báo: nhập sai PIN nhiều lần'],
-  [/Bo dem thiet bi lech/i,                    ()=>'Thiết bị tự đồng bộ lại bộ đếm'],
-  [/^Danh sach ID cho phep: (.*)/i,            m=>`Danh sách ID được phép: ${m[1]}`],
-  [/^Host chay/i,                              ()=>'Host khởi động'],
+  [/^Lenh mo cua #\d+ \(tu xa/i,                  ()=>'Mở cửa từ xa qua app'],
+  [/^Lenh mo cua #\d+ \(app/i,                    ()=>'Mở cửa từ app'],
+  [/^Lenh mo cua #\d+ \(web/i,                    ()=>'Mở cửa từ app'],
+  [/^Khoa da mo/i,                                ()=>'Khóa đã mở'],
+  [/sai chu ky/i,                                 ()=>'Tin nhắn sai chữ ký (có thể bị giả mạo)'],
+  [/sai PIN nhieu/i,                              ()=>'Có người nhập sai PIN nhiều lần'],
+  [/Bo dem thiet bi lech/i,                       ()=>'Đầu đọc tự đồng bộ lại bộ đếm'],
+  [/^Danh sach ID cho phep: (.*)/i,               m=>`Danh sách vân tay được phép: ${m[1]}`],
+  [/^Host chay/i,                                 ()=>'Hub khởi động'],
+  [/^Nuoc: (.*)/i,                                m=>`Nước: ${m[1]}`],
+  [/^Mat ket noi module nuoc/i,                   ()=>'Mất kết nối module nước'],
+  [/^Module nuoc ket noi lai/i,                   ()=>'Module nước kết nối lại'],
+  [/^(Mo|Dong) van nuoc \((tu xa|app), che do (\w+)\)/i, m=>`${m[1]==='Mo'?'Mở':'Đóng'} van nước ${m[2]==='tu xa'?'từ xa':'từ app'}${m[3]==='MANUAL'?' (thủ công)':''}`],
+  [/^Tat tieng coi/i,                             ()=>'Tắt tiếng còi báo nước'],
+  [/^Bat lai coi/i,                               ()=>'Bật lại còi báo nước'],
+  [/^Lay mau nuoc/i,                              ()=>'Lấy mẫu nước kiểm nghiệm'],
+  [/^Dat lai binh mau/i,                          ()=>'Đặt lại bình lấy mẫu'],
+  [/^Mo phong kich ban nuoc: (.*)/i,              m=>`Chạy kịch bản mô phỏng: ${scnName(m[1])}`],
 ];
 function vi(t){ for (const [re,f] of MAP){ const m=t.match(re); if(m) return f(m); } return t; }
+let SCN = {};
+const scnName = id => (SCN[id] || id).replace(/\s*\(.*\)$/,'');
 
-const ICON = {
-  open: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',
-  fail: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  warn: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.1"/></svg>',
-  info: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg>',
+const IC = {
+  open:'<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>',
+  fail:'<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  warn:'<svg class="i" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.1"/></svg>',
+  info:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.1"/></svg>',
+  lock:'<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  water:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3c-3 4.2-5 7.2-5 10a5 5 0 0 0 10 0c0-2.8-2-5.8-5-10z"/></svg>',
 };
-function timeline(list){
+function timeline(list, withSrc = true){
   if (!list.length) return '<div class="empty">Chưa có sự kiện nào</div>';
   let out = '', last = '';
   for (const e of list){
     const d = dayLabel(e.ts);
     if (d !== last){ out += `<div class="day">${esc(d)}</div>`; last = d; }
-    const k = ICON[e.kind] ? e.kind : 'info';
-    out += `<div class="ev ${k}"><div class="b">${ICON[k]}</div><div class="tx">${esc(vi(e.text))}</div><div class="tm">${hm(e.ts)}</div></div>`;
+    const k = IC[e.kind] && e.kind !== 'lock' && e.kind !== 'water' ? e.kind : 'info';
+    const src = withSrc ? `<span class="src" style="color:var(${e.src==='water'?'--water':'--acc'})">${IC[e.src==='water'?'water':'lock']}</span>` : '';
+    out += `<div class="ev ${k}"><div class="b">${IC[k]}${src}</div><div class="tx">${esc(vi(e.text))}</div><div class="tm">${hm(e.ts)}</div></div>`;
   }
   return out;
 }
+const srcOf = e => e.src || 'lock';
 
-/* ---------- goi API ---------- */
+/* ---------- API ---------- */
 async function api(path, opt = {}){
-  const r = await fetch(path, {...opt, headers: {...hdr(), ...(opt.headers||{})}});
+  const r = await fetch(path, {...opt, headers: {'X-Pin': pin, ...(opt.headers||{})}});
   if (r.status === 401){ showLogin(pin ? 'Sai mã PIN' : ''); throw new Error('pin'); }
-  if (r.status === 429){ toast('Bạn nhập sai quá nhiều lần, thử lại sau ít phút', true); throw new Error('locked'); }
+  if (r.status === 429){ toast('Nhập sai quá nhiều lần, thử lại sau ít phút', true); throw new Error('locked'); }
   return r;
 }
+const post = (path, body) => api(path, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(body||{}).toString()});
 
-/* ---------- man hinh ---------- */
+/* ---------- màn hình ---------- */
 function showLogin(m){
-  ['p-home','p-hist','p-fp'].forEach(i => $(i).classList.add('hide'));
-  $('nav').classList.add('hide'); $('login').classList.remove('hide');
-  $('loginMsg').textContent = m || '';
-  pin = ''; localStorage.removeItem('pin');
+  ['p-home','p-door','p-water','p-hist'].forEach(i => $(i).classList.add('hide'));
+  $('nav').classList.add('hide'); $('hdr').classList.add('hide'); $('login').classList.remove('hide');
+  $('loginMsg').textContent = m || ''; pin = ''; localStorage.removeItem('pin');
 }
-function showApp(){ $('login').classList.add('hide'); $('nav').classList.remove('hide'); go(page); }
+function showApp(){ $('login').classList.add('hide'); $('nav').classList.remove('hide'); $('hdr').classList.remove('hide'); go(page); refreshAll(true); }
 function go(p){
-  page = p;
-  ['home','hist','fp'].forEach(x => $('p-'+x).classList.toggle('hide', x !== p));
+  page = p; history.replaceState(null, '', '#' + p);
+  ['home','door','water','hist'].forEach(x => $('p-'+x).classList.toggle('hide', x !== p));
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('sel', b.dataset.p === p));
-  window.scrollTo({top:0});
-  refresh();
+  window.scrollTo({top:0}); render();
 }
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
 
-function ago(s){ if (s == null) return 'chưa kết nối'; if (s < 15) return 'đang online'; return s < 120 ? Math.round(s)+' giây trước' : Math.round(s/60)+' phút trước'; }
-function setDev(d, t, s){ $(d).className = 'dot ' + (s != null && s < 15 ? 'on' : 'off'); $(t).textContent = ago(s); }
-
-async function refresh(){
-  if (!pin) return;
-  try{
-    if (page === 'hist'){
-      const d = await (await api('/api/history?n=300')).json();
-      $('hist').innerHTML = timeline(d.events.filter(e => filter==='all' || e.kind===filter).slice().reverse());
-      setConn(true); return;
-    }
-    const d = await (await api('/api/status')).json();
-    setConn(true);
-    allowed = d.allowed; canOpen = d.can_open; canAdmin = d.can_admin;
-    $('remote').classList.toggle('hide', !d.remote);
-
-    const open = d.door === 'open';
-    $('hero').classList.toggle('open', open);
-    $('state').textContent = open ? 'Đang mở' : 'Đang khóa';
-    $('last').textContent = d.last_open_ts ? `Mở lần cuối ${dayLabel(d.last_open_ts).toLowerCase()} lúc ${hms(d.last_open_ts)}` : 'Chưa có lần mở nào';
-
-    const offline = d.lock_ago == null || d.lock_ago > 15;
-    const btn = $('hold');
-    btn.disabled = offline || !canOpen;
-    $('holdTx').innerHTML = !canOpen ? 'Mở khóa từ xa đang tắt' : (offline ? 'Nút khóa đang offline' : 'Giữ để mở khóa<small>giữ khoảng 1 giây</small>');
-
-    setDev('dA','tA',d.reader_ago); setDev('dB','tB',d.lock_ago);
-    $('cOpen').textContent = d.today.open; $('cFail').textContent = d.today.fail; $('cWarn').textContent = d.today.warn;
-    $('recent').innerHTML = timeline(d.events.slice(-6).reverse());
-
-    $('ids').innerHTML = allowed.map(i => `<span class="id">ID ${i}<button data-id="${i}" aria-label="Xóa ID ${i}"${canAdmin?'':' disabled'}>×</button></span>`).join('');
-    $('adminBox').classList.toggle('hide', !canAdmin); $('adminOff').classList.toggle('hide', canAdmin);
-  }catch(e){
-    if (!['pin','locked'].includes(e.message)) setConn(false);
-  }
-}
+function ago(s){ if (s == null) return 'chưa kết nối'; if (s < 15) return 'đang online'; return s < 120 ? Math.round(s)+' giây trước' : s < 7200 ? Math.round(s/60)+' phút trước' : Math.round(s/3600)+' giờ trước'; }
+const online = s => s != null && s < 15;
 function setConn(ok){ $('cdot').className = 'dot ' + (ok?'on':'off'); $('conn').textContent = ok ? 'online' : 'mất kết nối'; }
 
-/* ---------- nut giu de mo ---------- */
+/* ---------- tải dữ liệu ---------- */
+async function refreshAll(withHist){
+  if (!pin) return;
+  try{
+    const [rs, rw] = await Promise.all([api('/api/status'), api('/api/water')]);
+    S = await rs.json(); W = await rw.json(); setConn(true);
+    if (withHist || !H.length){ H = (await (await api('/api/history?n=500')).json()).events; }
+    else mergeEvents(S.events);
+    notifyNew();
+    render();
+  }catch(e){ if (!['pin','locked'].includes(e.message)) setConn(false); }
+}
+function mergeEvents(evs){
+  const lastTs = H.length ? H[H.length-1].ts : 0;
+  for (const e of evs) if (e.ts > lastTs) H.push(e);
+  if (H.length > 500) H = H.slice(-500);
+}
+
+/* thông báo khi có sự kiện mới quan trọng */
+function notifyNew(){
+  const fresh = H.filter(e => e.ts > lastSeen && (e.kind === 'warn' || e.kind === 'fail'));
+  if (H.length) { lastSeen = Math.max(lastSeen, H[H.length-1].ts); localStorage.setItem('seen', lastSeen); }
+  if (!fresh.length || !lastSeen) return;
+  const e = fresh[fresh.length-1];
+  if (pref('notif') && 'Notification' in window && Notification.permission === 'granted' && document.hidden){
+    navigator.serviceWorker && navigator.serviceWorker.ready.then(r => r.showNotification('Nhà An Toàn', {body: vi(e.text), icon:'/static/icon-192.png', tag:'nat'}))
+      .catch(() => new Notification('Nhà An Toàn', {body: vi(e.text)}));
+  } else if (!document.hidden) toast(vi(e.text), e.kind === 'fail');
+}
+
+/* ---------- vẽ ---------- */
+function render(){
+  if (!S) return;
+  canOpen = S.can_open; canAdmin = S.can_admin; allowed = S.allowed;
+  $('remote').classList.toggle('hide', !S.remote);
+  const lockOn = online(S.lock_ago), doorOpen = S.door === 'open';
+  const wl = W && W.online ? W.level : -1;
+  $('wDot').classList.toggle('hide', !(wl >= 2));
+  if (page === 'home') renderHome(lockOn, doorOpen, wl);
+  if (page === 'door') renderDoor(lockOn, doorOpen);
+  if (page === 'water') renderWater();
+  if (page === 'hist') renderHist();
+  $('connInfo').textContent = S.remote ? 'Từ xa qua HTTPS (cloudflared)' : 'Trong mạng nội bộ';
+}
+
+function renderHome(lockOn, doorOpen, wl){
+  const h = new Date().getHours();
+  $('greet').textContent = h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
+  $('today').textContent = new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'});
+  // ô cửa
+  $('tdState').textContent = doorOpen ? 'Đang mở' : 'Đang khóa';
+  $('tileDoor').className = 'tile' + (doorOpen ? ' good' : '');
+  $('tdDot').className = 'dot ' + (lockOn ? 'on' : 'off');
+  $('tdSub').textContent = lockOn ? (S.last_open_ts ? 'Mở lúc ' + hm(S.last_open_ts) : 'Thiết bị online') : 'Bộ khóa offline';
+  // ô nước
+  const tw = $('tileWater');
+  if (!W || !W.online){ tw.className = 'tile water'; $('twState').textContent = 'Chưa kết nối'; $('twDot').className = 'dot off'; $('twSub').textContent = 'Module nước offline'; }
+  else {
+    tw.className = 'tile water ' + (wl === 0 ? 'good' : 'l'+wl);
+    $('twState').textContent = W.status_vi; $('twDot').className = 'dot on';
+    $('twSub').textContent = 'Van ' + (W.actuators.valve_state === 'OPEN' ? 'mở' : 'đóng') + ' · điểm ' + Math.round(W.score) + (W.simulated ? ' · mô phỏng' : '');
+  }
+  // cảnh báo lớn
+  const alarm = W && W.online && wl >= 3;
+  $('alarmBanner').classList.toggle('hide', !alarm);
+  if (alarm) $('alarmText').textContent = `Nước: ${W.status_vi}. ${W.actuators.valve_state === 'CLOSED' ? 'Van đã tự đóng.' : 'Hãy kiểm tra van.'}`;
+  // nút nhanh
+  $('qOpen').disabled = !lockOn || !canOpen;
+  const wOk = W && W.online;
+  $('qValve').disabled = !wOk || !canOpen; $('qMute').disabled = !wOk || !canOpen;
+  $('qValveTx').textContent = wOk ? (W.actuators.valve_state === 'OPEN' ? 'Đóng van' : 'Mở van') : 'Van nước';
+  $('qMuteTx').textContent = wOk ? (W.actuators.alarm_muted ? 'Bật còi' : 'Tắt còi') : 'Còi báo';
+  // thống kê
+  const mid = new Date(); mid.setHours(0,0,0,0); const m0 = mid/1000;
+  const td = H.filter(e => e.ts >= m0);
+  $('cOpen').textContent = td.filter(e => e.kind === 'open').length;
+  $('cFail').textContent = td.filter(e => e.kind === 'fail' && srcOf(e) === 'lock').length;
+  $('cWarn').textContent = td.filter(e => e.kind === 'warn' || (e.kind === 'fail' && srcOf(e) === 'water')).length;
+  $('cWater').textContent = td.filter(e => srcOf(e) === 'water').length;
+  // biểu đồ 24h
+  const now = Date.now()/1000, bo = Array(24).fill(0), bf = Array(24).fill(0);
+  for (const e of H){ const i = 23 - Math.floor((now - e.ts)/3600); if (i < 0 || i > 23 || srcOf(e) !== 'lock') continue; if (e.kind === 'open') bo[i]++; else if (e.kind === 'fail') bf[i]++; }
+  const mx = Math.max(1, ...bo.map((v,i)=>v+bf[i]));
+  $('bars').innerHTML = bo.map((v,i) => {
+    const f = bf[i], tot = v + f; if (!tot) return '<div class="z" title="0"></div>';
+    return `<div class="${f > v ? 'f' : ''}" style="height:${Math.max(6, tot/mx*100)}%" title="${v} mở, ${f} sai"></div>`;
+  }).join('');
+  // cần chú ý
+  const at = H.filter(e => e.kind === 'warn' || e.kind === 'fail').slice(-5).reverse();
+  $('attn').innerHTML = at.length ? timeline(at) : '<div class="empty">Mọi thứ đều ổn</div>';
+}
+
+function renderDoor(lockOn, doorOpen){
+  $('hero').classList.toggle('open', doorOpen);
+  $('state').textContent = doorOpen ? 'Đang mở' : 'Đang khóa';
+  $('last').textContent = S.last_open_ts ? `Mở lần cuối ${dayLabel(S.last_open_ts).toLowerCase()} lúc ${hms(S.last_open_ts)}` : 'Chưa có lần mở nào';
+  const b = $('hold'); b.disabled = !lockOn || !canOpen;
+  $('holdTx').innerHTML = !canOpen ? 'Mở khóa từ xa đang tắt' : (!lockOn ? 'Bộ khóa đang offline' : 'Giữ để mở khóa<small>giữ khoảng 1 giây</small>');
+  $('dA').className = 'dot' + (online(S.reader_ago) ? ' on' : '');  /* đầu đọc chỉ liên lạc khi có người quét → không báo đỏ */ $('tA').textContent = S.reader_ago == null ? 'chưa quét lần nào từ khi hub chạy' : 'quét lần cuối ' + ago(S.reader_ago).replace('đang online','vừa xong');
+  $('dB').className = 'dot ' + (lockOn ? 'on' : 'off'); $('tB').textContent = ago(S.lock_ago);
+  $('ids').innerHTML = allowed.map(i => `<span class="id">ID ${i}<button data-id="${i}" aria-label="Xóa ID ${i}"${canAdmin?'':' disabled'}>×</button></span>`).join('');
+  $('adminBox').classList.toggle('hide', !canAdmin); $('adminOff').classList.toggle('hide', canAdmin);
+  $('doorEv').innerHTML = timeline(H.filter(e => srcOf(e) === 'lock').slice(-12).reverse(), false);
+}
+
+const SENS = {
+  ph:['Độ pH','',2], ec:['Độ dẫn điện','µS/cm',0], tds:['Chất rắn hòa tan','ppm',0], turbidity:['Độ đục','NTU',2],
+  orp:['Oxy hóa khử','mV',0], chlorine:['Clo dư','mg/L',2], temperature:['Nhiệt độ','°C',1], nh4:['Amoni NH₄⁺','mg/L',3],
+  no3:['Nitrat NO₃⁻','mg/L',1], uv254:['Hữu cơ UV254','cm⁻¹',3], electrical_leak:['Rò điện','',2],
+};
+function spark(arr, color){
+  if (!arr || arr.length < 2) return '<svg></svg>';
+  const mn = Math.min(...arr), mx = Math.max(...arr), rg = (mx - mn) || 1, n = arr.length;
+  const pts = arr.map((v,i) => `${(i/(n-1)*100).toFixed(1)},${(27 - (v-mn)/rg*24).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="0,30 ${pts} 100,30" fill="${color}" fill-opacity=".12" stroke="none"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+function renderWater(){
+  const on = W && W.online;
+  $('wOff').classList.toggle('hide', !!on); $('wOn').classList.toggle('hide', !on);
+  if (!on) return;
+  $('wSim').classList.toggle('hide', !W.simulated);
+  const lv = W.level, col = ['var(--ok)','var(--warn)','var(--orange)','var(--bad)','var(--bad)'][lv];
+  const sc = Math.max(0, Math.min(100, W.score || 0));
+  $('gArc').style.strokeDasharray = `${Math.max(.1, sc/100*314.2).toFixed(1)} 400`; $('gArc').style.stroke = col;
+  $('gVal').textContent = Math.round(sc);
+  $('wState').textContent = W.status_vi; $('wState').className = 'wstate lv' + lv;
+  $('wFactors').textContent = W.factors.length ? 'Yếu tố: ' + W.factors.slice(0,3).join(', ') : 'Các chỉ số nằm trong dải bình thường';
+  $('wMl').textContent = W.ml.label ? `${W.ml.label} (${Math.round(W.ml.conf)}%)` : 'chưa có';
+  $('wMlTop').textContent = W.ml.top.length ? 'Ảnh hưởng nhiều nhất: ' + W.ml.top.slice(0,3).map(t => (SENS[t[0]]||[t[0]])[0]).join(', ') : '';
+  $('wActs').innerHTML = W.actions.slice(0,3).map(a => `<li>${esc(a)}</li>`).join('');
+  // điều khiển
+  const a = W.actuators, vo = a.valve_state === 'OPEN';
+  $('cValve').className = 'cb ' + (vo ? 'red' : 'grn'); $('cValveB').textContent = vo ? 'Đóng van' : 'Mở van'; $('cValveS').textContent = 'Van đang ' + (vo ? 'mở' : 'đóng');
+  $('cAuto').disabled = a.valve_mode === 'AUTO'; $('cAutoS').textContent = a.valve_mode === 'AUTO' ? 'Đang tự động' : 'Đang thủ công, bấm để trả lại';
+  $('cMuteB').textContent = a.alarm_muted ? 'Bật còi' : 'Tắt tiếng còi'; $('cMuteS').textContent = a.alarm_active ? (a.alarm_muted ? 'Đang báo, đã tắt tiếng' : 'ĐANG KÊU') : 'Không báo động';
+  $('cSampleB').textContent = a.sample_preserved ? 'Đặt lại bình' : 'Lấy mẫu ngay'; $('cSampleS').textContent = a.sample_preserved ? 'Đã giữ mẫu lúc ' + new Date(a.sample_preserved_at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}) : 'Bình mẫu trống';
+  ['cValve','cMute'].forEach(i => { if (!canOpen) $(i).disabled = true; else $(i).disabled = false; });
+  if (!canOpen) $('cAuto').disabled = true;
+  $('cSample').disabled = !canAdmin;
+  $('wReason').textContent = a.last_actuation_reason ? 'Lần chấp hành gần nhất: ' + a.last_actuation_reason : '';
+  $('scnBox').classList.toggle('hide', !canAdmin || !W.simulated);
+  if (W.scenario && $('scn').options.length && document.activeElement !== $('scn')) $('scn').value = W.scenario;
+  // cảm biến
+  $('sensors').innerHTML = Object.keys(SENS).filter(k => W.latest[k]).map(k => {
+    const [nm, un, dp] = SENS[k], r = W.latest[k], z = Math.abs(r.z || 0);
+    const cls = r.stuck || z >= 4 ? 'xx' : z >= 2 ? 'hi' : '';
+    const color = cls === 'xx' ? '#ff5468' : cls === 'hi' ? '#ffb020' : '#2fc4e8';
+    const tag = r.stuck ? '<span class="dev-tag">KẸT</span>' : (r.dev != null && Math.abs(r.dev) >= 5 ? `<span class="dev-tag">${r.dev > 0 ? '+' : ''}${Math.round(r.dev)}%</span>` : '');
+    return `<div class="sn ${cls}"><div class="nm"><span>${nm}</span>${tag}</div><div class="vl">${Number(r.value).toFixed(dp)}<small>${un || r.unit || ''}</small></div>${spark(W.series[k], color)}</div>`;
+  }).join('');
+  $('waterEv').innerHTML = timeline(H.filter(e => srcOf(e) === 'water').slice(-10).reverse(), false);
+}
+
+function renderHist(){
+  const f = {
+    all: () => true, door: e => srcOf(e) === 'lock', water: e => srcOf(e) === 'water',
+    open: e => e.kind === 'open', alert: e => e.kind === 'warn' || e.kind === 'fail',
+  }[filter];
+  $('hist').innerHTML = timeline(H.filter(f).slice().reverse());
+}
+
+/* ---------- nút giữ để mở ---------- */
 const HOLD_MS = 900; let hRaf = 0, hStart = 0, hBusy = false;
 const hb = $('hold');
-function hTick(){
-  const p = Math.min(1, (performance.now() - hStart) / HOLD_MS);
-  hb.style.setProperty('--p', p);
-  if (p >= 1){ hCancel(); doOpen(); return; }
-  hRaf = requestAnimationFrame(hTick);
-}
+function hTick(){ const p = Math.min(1, (performance.now() - hStart) / HOLD_MS); hb.style.setProperty('--p', p); if (p >= 1){ hCancel(); doOpen(); return; } hRaf = requestAnimationFrame(hTick); }
 function hDown(e){ if (hb.disabled || hBusy) return; e.preventDefault(); hStart = performance.now(); hb.classList.add('holding'); buzz(15); hRaf = requestAnimationFrame(hTick); }
 function hCancel(){ cancelAnimationFrame(hRaf); hb.classList.remove('holding'); hb.style.setProperty('--p', 0); }
 hb.addEventListener('pointerdown', hDown);
@@ -359,41 +678,55 @@ hb.addEventListener('pointerdown', hDown);
 hb.addEventListener('keydown', e => { if ((e.key===' '||e.key==='Enter') && !e.repeat) hDown(e); });
 hb.addEventListener('keyup', hCancel);
 hb.addEventListener('contextmenu', e => e.preventDefault());
-
 async function doOpen(){
   hBusy = true;
   try{
-    const r = await api('/api/open', {method:'POST'});
-    if (r.ok){ buzz([30,40,60]); toast('Đã gửi lệnh mở khóa'); fast = Date.now() + 6000; setTimeout(refresh, 500); }
+    const r = await post('/api/open');
+    if (r.ok){ buzz([30,40,60]); toast('Đã gửi lệnh mở cửa'); fast = Date.now() + 6000; setTimeout(refreshAll, 500); }
     else toast(r.status === 403 ? 'Mở khóa từ xa đang tắt' : 'Không gửi được lệnh', true);
   }catch(e){}
   setTimeout(() => { hBusy = false; }, 1500);
 }
+$('qOpen').onclick = () => { go('door'); toast('Giữ nút xanh khoảng 1 giây để mở'); };
 
-/* ---------- su kien giao dien ---------- */
-$('pinBtn').onclick = () => { pin = $('pin').value.trim(); if(!pin) return; localStorage.setItem('pin', pin); $('pin').value=''; showApp(); };
-$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('pinBtn').click(); });
-$('eye').onclick = () => { const p=$('pin'); const show = p.type === 'password'; p.type = show ? 'text' : 'password'; $('eye').textContent = show ? 'Ẩn' : 'Hiện'; };
-$('logout').onclick = () => { showLogin(''); };
-document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
-document.querySelectorAll('#chips .chip').forEach(c => c.onclick = () => {
-  filter = c.dataset.k;
-  document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('sel', x === c));
-  refresh();
-});
-
-async function saveIds(ids){
+/* ---------- điều khiển nước ---------- */
+async function wAct(path, body, ok){
   try{
-    const r = await api('/api/allowed', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'ids='+ids.join(',')});
-    if (!r.ok){ toast(await r.text(), true); return; }
-    toast('Đã lưu danh sách'); refresh();
+    const r = await post('/api/water/' + path, body);
+    if (r.ok){ toast(ok); buzz(20); setTimeout(refreshAll, 400); }
+    else toast(r.status === 403 ? 'Không được phép khi truy cập từ xa' : r.status === 502 ? 'Module nước không phản hồi' : 'Không thực hiện được', true);
   }catch(e){}
+}
+function valveToggle(){
+  if (!W || !W.online) return;
+  const vo = W.actuators.valve_state === 'OPEN';
+  if (vo){ if (confirm('Đóng van cấp nước? Nhà sẽ bị ngắt nước cho tới khi mở lại.')) wAct('valve', {action:'CLOSE', mode:'MANUAL'}, 'Đã đóng van nước'); }
+  else if (confirm('Mở lại van cấp nước?' + (W.level >= 2 ? '\n\nCảnh báo: nước đang ở mức "' + W.status_vi + '".' : ''))) wAct('valve', {action:'OPEN', mode:'MANUAL'}, 'Đã mở van nước');
+}
+$('cValve').onclick = valveToggle; $('qValve').onclick = valveToggle;
+$('cAuto').onclick = () => W && wAct('valve', {action: W.actuators.valve_state, mode:'AUTO'}, 'Van trở về chế độ tự động');
+const muteToggle = () => W && wAct('alarm', {muted: W.actuators.alarm_muted ? '0' : '1'}, W.actuators.alarm_muted ? 'Đã bật lại còi' : 'Đã tắt tiếng còi');
+$('cMute').onclick = muteToggle; $('qMute').onclick = muteToggle;
+$('cSample').onclick = () => W && wAct('sample', {op: W.actuators.sample_preserved ? 'reset' : 'trigger'}, W.actuators.sample_preserved ? 'Đã đặt lại bình mẫu' : 'Đã lấy mẫu nước');
+$('scnGo').onclick = () => wAct('scenario', {id: $('scn').value}, 'Đang chạy kịch bản: ' + scnName($('scn').value));
+async function loadScenarios(){
+  try{ const d = await (await api('/api/water/scenarios')).json();
+    d.list.forEach(s => SCN[s.id] = s.name);
+    const order = ['normal'].concat(d.list.map(s => s.id).filter(i => i !== 'normal'));
+    $('scn').innerHTML = order.map(i => `<option value="${esc(i)}">${esc(scnName(i))}</option>`).join('');
+    $('scn').value = d.active || 'normal';
+  }catch(e){}
+}
+
+/* ---------- vân tay ---------- */
+async function saveIds(ids){
+  try{ const r = await post('/api/allowed', {ids: ids.join(',')});
+    if (!r.ok){ toast(await r.text(), true); return; } toast('Đã lưu danh sách'); refreshAll(true); }catch(e){}
 }
 $('addId').onclick = () => {
   const n = parseInt($('newId').value, 10);
   if (!(n >= 1 && n <= 127)) return toast('ID phải từ 1 đến 127', true);
-  $('newId').value = '';
-  if (!allowed.includes(n)) saveIds([...allowed, n]);
+  $('newId').value = ''; if (!allowed.includes(n)) saveIds([...allowed, n]);
 };
 $('ids').onclick = e => {
   const id = e.target.dataset && e.target.dataset.id; if (!id) return;
@@ -402,11 +735,37 @@ $('ids').onclick = e => {
   if (confirm('Xóa ID ' + id + ' khỏi danh sách được phép?')) saveIds(rest);
 };
 
-/* ---------- khoi dong ---------- */
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(()=>{});
-if (pin) showApp(); else showLogin('');
-(function loop(){ setTimeout(() => { if (pin && !document.hidden) refresh(); loop(); }, Date.now() < fast ? 700 : 2000); })();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+/* ---------- đăng nhập, cài đặt ---------- */
+$('pinBtn').onclick = () => { pin = $('pin').value.trim(); if (!pin) return; localStorage.setItem('pin', pin); $('pin').value=''; showApp(); loadScenarios(); };
+$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('pinBtn').click(); });
+$('eye').onclick = () => { const p=$('pin'), s = p.type === 'password'; p.type = s ? 'text' : 'password'; $('eye').textContent = s ? 'Ẩn' : 'Hiện'; };
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => go(b.dataset.p));
+document.querySelectorAll('#chips .chip').forEach(c => c.onclick = () => { filter = c.dataset.k; document.querySelectorAll('#chips .chip').forEach(x => x.classList.toggle('sel', x === c)); renderHist(); });
+const sheet = (show) => { $('sheet').classList.toggle('show', show); $('scrim').classList.toggle('show', show); };
+$('openSet').onclick = () => sheet(true); $('scrim').onclick = () => sheet(false);
+$('logout').onclick = () => { sheet(false); showLogin(''); };
+function syncSw(){ $('swNotif').classList.toggle('on', pref('notif')); $('swVib').classList.toggle('on', localStorage.getItem('vib') === null || pref('vib')); }
+$('swNotif').onclick = async () => {
+  if (pref('notif')){ localStorage.setItem('notif','0'); return syncSw(); }
+  if (!('Notification' in window)) return toast('Trình duyệt này không hỗ trợ thông báo', true);
+  if (!isSecureContext) return toast('Cần mở app qua HTTPS (đường cloudflared) để bật thông báo', true);
+  const p = await Notification.requestPermission();
+  if (p === 'granted'){ localStorage.setItem('notif','1'); toast('Đã bật thông báo'); } else toast('Bạn chưa cho phép thông báo', true);
+  syncSw();
+};
+$('swVib').onclick = () => { localStorage.setItem('vib', (localStorage.getItem('vib') === null || pref('vib')) ? '0' : '1'); syncSw(); };
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('installBtn').classList.remove('hide'); $('installTx').textContent = 'Cài như một ứng dụng riêng'; });
+$('installBtn').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $('installBtn').classList.add('hide'); };
+if (matchMedia('(display-mode: standalone)').matches) $('installTx').textContent = 'Đã cài trên máy này';
+
+/* ---------- khởi động ---------- */
+syncSw();
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+if (pin){ showApp(); loadScenarios(); } else showLogin('');
+(function loop(){ setTimeout(() => { if (pin && !document.hidden) refreshAll(false); loop(); }, Date.now() < fast ? 700 : 2000); })();
+setInterval(() => { if (pin && !document.hidden) refreshAll(true); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pin) refreshAll(true); });
 </script>
 </body>
 </html>

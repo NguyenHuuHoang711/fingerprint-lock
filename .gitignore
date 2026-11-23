@@ -6,3 +6,7 @@ host/*.tmp
 __pycache__/
 *.pyc
 .DS_Store
+water/.venv/
+water/data/
+*.db
+*.db-journal
