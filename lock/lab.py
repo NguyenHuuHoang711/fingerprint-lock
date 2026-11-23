@@ -42,6 +42,15 @@ class VirtualBoard:
         self.slots = {}            # o cam bien -> ten ngon tay ao
         self.last_job = 0
         self.online = True
+        self.fw = FW
+        self.light = 0             # do sang den phong ao 0..100
+        self.flash = False
+        self.quiet = False
+
+    @property
+    def buzzer(self):
+        """Coi ao co KEU that khong."""
+        return self.siren != 0 and not self.quiet
 
     # ---- cam bien ao ----
     def search(self, finger):
@@ -86,7 +95,7 @@ class VirtualBoard:
         nonce = secrets.token_hex(6)
         q = {"nonce": nonce, "sig": _h(self.kb, "poll|" + nonce)}
         if self.v2:
-            q.update(v="2", fw=FW)
+            q.update(v="2", fw=self.fw, lt=str(self.light), ls=_h(self.kb, f"lt|{nonce}|{self.light}"))
         code, text = self.h.svc.handle_poll(q)
         if code != 200:
             return text
@@ -107,12 +116,25 @@ class VirtualBoard:
                     self.lcd = ("CANH BAO", "DOT NHAP!")
                 elif self.siren == 3:
                     self.lcd = ("Thu coi bao dong", "")
+            elif p[0] == "quiet" and p[2] == _h(self.kb, f"quiet|{nonce}|{p[1]}"):
+                self.quiet = p[1] == "1"
+            elif p[0] == "light" and p[3] == _h(self.kb, f"light|{nonce}|{p[1]}|{p[2]}"):
+                self.light, self.flash = int(p[1]), p[2] == "1"
             elif p[0] == "job" and p[4] == _h(self.kb, f"job|{nonce}|{p[1]}|{p[2]}|{p[3]}"):
                 jid, fid = int(p[2]), int(p[3])
                 if jid > self.last_job:
                     self.last_job = jid
                     self._run_job(p[1], jid, fid, finger_for_job)
         return text
+
+    def poll_job(self, finger, max_polls=8):
+        """Poll lien tiep cho toi khi viec cua hub xong (them 3 mau = 3 viec noi nhau)."""
+        for _ in range(max_polls):
+            self.poll(finger_for_job=finger)
+            j = self.h.svc.job_status()
+            if not j or j["state"] in ("done", "failed"):
+                return j
+        return self.h.svc.job_status()
 
     def _run_job(self, jtype, jid, fid, finger):
         self.report(jid, "start")
@@ -159,7 +181,8 @@ class House:
     # ---- ghi lai buoc ----
     def snap(self):
         b = self.board
-        return {"lcd": list(b.lcd), "relay": b.relay, "siren": b.siren, "siren_vi": ALARM_VI.get(b.siren, "?")}
+        return {"lcd": list(b.lcd), "relay": b.relay, "siren": b.siren, "siren_vi": ALARM_VI.get(b.siren, "?"),
+                "buzzer": b.buzzer, "light": b.light}
 
     def do(self, text):
         self.steps.append({"kind": "do", "text": text, **self.snap()})
@@ -347,13 +370,12 @@ def s_expiry(h):
 def s_enroll(h):
     u = h.person("me", "Mẹ")
     h.board.poll()
-    job = h.svc.queue_job("enroll", h.acc.free_fid(h.svc.sensor_used), u["id"], "trỏ phải", "Mẹ")
-    h.do("Quản trị bấm Thêm vân tay cho Mẹ (ô ID %d)" % job["fid"])
-    h.board.poll(finger_for_job="ngón trỏ phải của Mẹ")
-    j = h.svc.job_status()
+    job = h.svc.queue_job("enroll", h.acc.free_fid(h.svc.sensor_used), u["id"], "trỏ phải", "Mẹ", rounds=1)
+    h.do("Quản trị bấm Thêm vân tay cho Mẹ (bắt đầu ở ô ID %d)" % job["fid"])
+    j = h.board.poll_job("ngón trỏ phải của Mẹ")
     h.check(j["state"] == "done", "Board làm đủ các bước, hub báo đã lưu", j["msg"])
-    h.check(any(f["fid"] == job["fid"] and f["user_id"] == u["id"] for f in h.acc.list_fingers()),
-            "Vân tay được gán cho Mẹ")
+    mine = [f["fid"] for f in h.acc.list_fingers() if f["user_id"] == u["id"]]
+    h.check(len(mine) == 1, "Firmware cũ / board ảo mặc định: 1 mẫu", mine)
     h.board.scan("ngón trỏ phải của Mẹ")
     h.board.poll()
     h.check(h.board.relay, "Mẹ mở cửa được bằng ngón vừa thêm")
@@ -371,23 +393,47 @@ def s_enroll_timeout(h):
 
 
 @scenario("enroll_occupied", "Không ghi đè vân tay cũ", "Vân tay",
-          "Ô hub chọn đã có vân tay đăng ký qua Serial: board từ chối ghi đè, lần sau hub chọn ô khác.")
+          "Ô hub chọn đã có vân tay đăng ký qua Serial: board từ chối ghi đè, hub tự chuyển sang ô trống kế tiếp.")
 def s_occupied(h):
     u = h.person("me", "Mẹ")
     h.board.slots[1] = "vân tay cũ không rõ chủ"
+    h.board.slots[2] = "vân tay cũ khác"
     h.board.poll()
     fid = h.acc.free_fid(h.svc.sensor_used)
-    h.svc.queue_job("enroll", fid, u["id"], "", "Mẹ")
-    h.do("Hub chọn ô ID %d (trên cảm biến đã có vân tay cũ)" % fid)
-    h.board.poll(finger_for_job="ngón của Mẹ")
+    h.svc.queue_job("enroll", fid, u["id"], "", "Mẹ", rounds=3)
+    h.do("Hub chọn ô ID %d (trên cảm biến ô 1 và 2 đã có vân tay cũ)" % fid)
+    j = h.board.poll_job("ngón của Mẹ")
+    h.check(h.board.slots[1] == "vân tay cũ không rõ chủ" and h.board.slots[2] == "vân tay cũ khác",
+            "Vân tay cũ còn nguyên")
+    mine = sorted(f["fid"] for f in h.acc.list_fingers() if f["user_id"] == u["id"])
+    h.check(j["state"] == "done" and mine == [3, 4, 5], "Hub tự bỏ qua ô có sẵn, lưu 3 mẫu vào ô 3, 4, 5", mine)
+
+
+@scenario("enroll_three", "Mỗi ngón lưu 3 mẫu", "Vân tay",
+          "Thêm một ngón = 3 lần đặt ở 3 tư thế (giữa, lệch trái, lệch phải), quét khớp mẫu nào cũng mở. "
+          "Mẫu sau lỗi thì giữ các mẫu đã lưu.")
+def s_three(h):
+    u = h.person("me", "Mẹ")
+    h.board.poll()
+    h.svc.queue_job("enroll", h.acc.free_fid(), u["id"], "trỏ phải", "Mẹ", rounds=3)
+    h.board.poll(finger_for_job="trỏ phải của Mẹ")
     j = h.svc.job_status()
-    h.check(j["state"] == "failed" and h.board.slots[1] == "vân tay cũ không rõ chủ", "Board từ chối, vân tay cũ còn nguyên",
-            j["msg"])
-    nxt = h.acc.free_fid(h.svc.sensor_used)
-    h.check(nxt != fid, "Lần sau hub chọn ô khác (ID %s)" % nxt)
-    h.svc.queue_job("enroll", nxt, u["id"], "", "Mẹ")
-    h.board.poll(finger_for_job="ngón của Mẹ")
-    h.check(h.svc.job_status()["state"] == "done", "Thử lại thành công")
+    h.check(j["round"] == 2 and "TRÁI" in j["msg"], "Xong mẫu 1, app nhắc mẫu 2: lệch sang trái", j["msg"])
+    j = h.board.poll_job("trỏ phải của Mẹ")
+    mine = [f["fid"] for f in h.acc.list_fingers() if f["user_id"] == u["id"]]
+    h.check(j["state"] == "done" and len(mine) == 3, "Lưu đủ 3 mẫu cho Mẹ", mine)
+    h.check("3 mẫu" in h.last_log(), "Lịch sử ghi gọn một dòng", h.last_log())
+    h.board.slots = {s: ("trỏ phải của Mẹ (lệch)" if s == mine[1] else n) for s, n in h.board.slots.items()}
+    h.board.scan("trỏ phải của Mẹ (lệch)")
+    h.board.poll()
+    h.check(h.board.relay, "Đặt lệch vẫn khớp mẫu thứ 2, cửa mở")
+    u2 = h.person("minh", "Minh")
+    h.svc.queue_job("enroll", h.acc.free_fid(), u2["id"], "", "Minh", rounds=3)
+    h.board.poll(finger_for_job="ngón của Minh")
+    j = h.board.poll_job(None)                          # Minh bo di sau mau 1
+    mine2 = [f["fid"] for f in h.acc.list_fingers() if f["user_id"] == u2["id"]]
+    h.check(j["state"] == "failed" and len(mine2) == 1 and "vẫn dùng được" in j["msg"],
+            "Bỏ dở sau mẫu 1: giữ 1 mẫu, app nói rõ", j["msg"])
 
 
 @scenario("delete_finger", "Xóa vân tay khi board mất mạng", "Vân tay",
@@ -397,7 +443,7 @@ def s_delete(h):
     h.give_finger("minh", "ngón của Minh", 6)
     h.board.online = False
     h.acc.remove_finger(6)
-    h.svc.queue_job("delete", 6)
+    h.svc.queue_delete(6)
     h.do("Quản trị xóa vân tay ID 6 lúc board mất mạng")
     h.board.online = True
     code, text = h.board.scan("ngón của Minh")
@@ -477,6 +523,142 @@ def s_roles(h):
         got = RANK[role] >= RANK[required_role(m, path)]
         h.check(got == allowed, f"{vi[role]} {'được' if allowed else 'không được'} {m} {path}",
                 "được" if got else "bị chặn")
+
+
+@scenario("light_remote", "Bật tắt đèn phòng từ xa", "Đèn",
+          "Bấm trên app: board nhận lệnh có chữ ký, đèn sáng đúng độ sáng, hub nhận được xác nhận từ board.")
+def s_light(h):
+    h.board.poll()
+    h.svc.set_light(on=True, level=70, who="Mẹ, từ xa")
+    h.board.poll()
+    h.do("Mẹ bật đèn 70% từ xa")
+    h.check(h.board.light == 70, "Đèn trên board sáng 70%", h.board.light)
+    h.board.poll()
+    h.check(h.svc.light_status()["synced"], "Hub nhận xác nhận đèn đã bật thật")
+    h.svc.set_light(level=20, who="Mẹ")
+    h.board.poll()
+    h.check(h.board.light == 20, "Kéo thanh độ sáng: đèn dịu còn 20%", h.board.light)
+    h.svc.set_light(on=False, who="Mẹ")
+    h.board.poll()
+    h.check(h.board.light == 0, "Tắt: đèn tắt", h.board.light)
+
+
+@scenario("light_timer", "Hẹn giờ tắt đèn", "Đèn", "Bật đèn kèm 'tự tắt sau 15 phút': hết giờ đèn tự tắt, lịch sử ghi lại.")
+def s_light_timer(h):
+    h.svc.set_light(on=True, level=60, timer_min=15, who="Bố")
+    h.board.poll()
+    h.check(h.board.light == 60 and h.svc.light_status()["off_in"] > 800, "Đèn sáng, còn ~15 phút", h.svc.light_status()["off_in"])
+    h.svc.light["off_at"] = time.time() - 1                # gia lap 15 phut troi qua
+    h.board.poll()
+    h.do("15 phút sau")
+    h.check(h.board.light == 0, "Đèn tự tắt", h.board.light)
+    h.check("hẹn giờ" in h.last_log(), "Lịch sử ghi: tự tắt theo hẹn giờ", h.last_log())
+
+
+@scenario("light_auto_door", "Mở cửa buổi tối thì đèn tự sáng", "Đèn",
+          "Tối về mở cửa bằng vân tay: đèn phòng tự bật 3 phút. Ban ngày thì không.")
+def s_light_door(h):
+    h.person("me", "Mẹ")
+    h.give_finger("me", "ngón của Mẹ", 5)
+    h.svc.is_dark = lambda: False
+    h.board.scan("ngón của Mẹ")
+    h.board.poll()
+    h.board.poll()
+    h.do("Mở cửa lúc ban ngày")
+    h.check(h.board.light == 0, "Ban ngày: đèn không bật", h.board.light)
+    h.svc.is_dark = lambda: True
+    h.board.scan("ngón của Mẹ")
+    h.board.poll()
+    h.board.poll()
+    h.do("Mở cửa lúc 19 giờ")
+    h.check(h.board.light > 0, "Buổi tối: đèn tự sáng", h.board.light)
+    h.check(170 <= (h.svc.light_status()["off_in"] or 0) <= 180, "Tự tắt sau 3 phút", h.svc.light_status()["off_in"])
+    h.svc.set_light(auto_door=False, on=False, who="Mẹ")
+    h.board.scan("ngón của Mẹ")
+    h.board.poll()
+    h.board.poll()
+    h.check(h.board.light == 0, "Tắt tính năng này thì đèn không tự bật nữa", h.board.light)
+
+
+@scenario("light_flash", "Đèn nháy khi báo động", "Đèn", "Còi hú thì board được phép nháy đèn phòng; tắt tùy chọn thì không.")
+def s_light_flash(h):
+    h.board.poll()
+    h.check(h.board.flash, "Mặc định: được nháy khi báo động")
+    h.svc.set_light(alarm_flash=False, who="Bố")
+    h.board.poll()
+    h.check(not h.board.flash, "Tắt tùy chọn: board không nháy")
+
+
+@scenario("quiet_mode", "Chế độ im lặng", "Còi",
+          "Bật im lặng 1 giờ: có đột nhập thì board vẫn báo trên LCD/app nhưng còi không kêu. Thử còi vẫn kêu.")
+def s_quiet(h):
+    h.svc.set_quiet(60, "Bố")
+    for i in range(5):
+        h.board.scan("lạ %d" % i)
+    h.board.poll()
+    h.do("Đang im lặng, có 5 lần vân tay sai")
+    h.check(h.board.siren == 2, "Board vẫn biết đang báo đột nhập (LCD, LED)", h.board.siren)
+    h.check(not h.board.buzzer, "Nhưng còi KHÔNG kêu")
+    h.check(h.svc.siren_status()["active"] and not h.svc.siren_status()["sounding"], "App: đang báo, còi im")
+    h.svc.silence_intrusion()
+    h.svc.test_siren()
+    h.board.poll()
+    h.check(h.board.buzzer, "Bấm Thử còi trong lúc im lặng: vẫn kêu để kiểm tra")
+    h.svc.test_until = 0
+    h.svc.set_quiet(0, "Bố")
+    for i in range(5):
+        h.board.scan("lạ nữa %d" % i)
+    h.board.poll()
+    h.check(h.board.buzzer, "Bật lại còi: lần báo sau kêu bình thường")
+
+
+@scenario("quiet_expires", "Im lặng tự hết hạn", "Còi", "Im lặng 15 phút: hết 15 phút còi hoạt động lại, không bị quên tắt mãi.")
+def s_quiet_exp(h):
+    h.svc.set_quiet(15, "Mẹ")
+    h.check(h.svc.quiet_active(), "Đang im lặng")
+    h.svc.quiet_until = time.time() - 1
+    for i in range(5):
+        h.board.scan("lạ %d" % i)
+    h.board.poll()
+    h.do("15 phút sau có đột nhập")
+    h.check(h.board.buzzer, "Còi kêu lại bình thường")
+
+
+@scenario("quiet_old_fw", "Im lặng với firmware cũ", "Còi", "Board 2.2 chưa hiểu lệnh 'quiet': hub không gửi lệnh hú, nên vẫn im.")
+def s_quiet_old(h):
+    h.board.fw = "combo-2.2"
+    h.svc.set_quiet(-1, "Bố")
+    for i in range(5):
+        h.board.scan("lạ %d" % i)
+    h.board.poll()
+    h.check(h.board.siren == 0 and not h.board.buzzer, "Board cũ: không nhận lệnh hú", h.board.siren)
+    h.check(h.svc.siren_status()["active"], "App vẫn báo đang có đột nhập")
+
+
+@scenario("finger_silence", "Tắt còi bằng vân tay", "Còi",
+          "Còi đang hú (nước hoặc đột nhập): người nhà quét vân tay hợp lệ là còi im, cửa vẫn mở.")
+def s_finger(h):
+    h.person("me", "Mẹ")
+    h.give_finger("me", "ngón của Mẹ", 5)
+    for i in range(5):
+        h.board.scan("lạ %d" % i)
+    h.board.poll()
+    h.check(h.board.buzzer, "Còi đột nhập đang hú")
+    h.board.scan("ngón của Mẹ")
+    h.board.poll()
+    h.do("Mẹ về quét vân tay")
+    h.check(not h.board.buzzer and h.board.relay, "Còi im và cửa mở")
+    h.check(any("Tắt còi bằng vân tay" in e["text"] for e in h.svc.events), "Lịch sử ghi ai tắt còi")
+    flags = {"on": True}
+    h.svc.water_alarm = lambda: flags["on"]
+    h.svc.water_mute = lambda: (flags.update(on=False) or True)
+    h.board.poll()
+    h.check(h.board.siren == 1, "Báo nước đang hú")
+    h.board.scan("ngón của Mẹ")
+    h.board.poll()
+    h.check(h.board.siren == 0, "Quét vân tay: tắt tiếng báo nước", h.board.siren)
+    h.board.scan("ngón tay lạ")
+    h.check(not any("lạ" in e["text"] and "Tắt còi" in e["text"] for e in h.svc.events), "Người lạ không tắt được")
 
 
 def list_scenarios():

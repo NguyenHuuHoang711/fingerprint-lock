@@ -20,10 +20,13 @@ const int RELAY_PIN = 26;
 const int LED_PIN = 23;        // LED NHAN: sang khi relay dong (vai khoa)
 const int LED_SEND_PIN = 18;   // LED GUI : sang khi quet/gui len host, nhay khi van tay sai (vai doc van tay)
 const int BUZZER_PIN = 19;
+// Den phong mo phong: mac dinh dung LED NHAN (GPIO23). Cam them LED rieng (vd GPIO27 + 330 ohm) thi doi so nay
+// de LED NHAN tiep tuc bao relay.
+const int LIGHT_PIN = LED_PIN;
 const bool BUZZER_ENABLED = false;   // false = tam tat coi cho tieng bip thuong (chi dung den LED)
 const bool ALARM_BUZZER = true;      // coi BAO DONG dung chung (nuoc / dot nhap / thu) van keu du tat bip thuong
 const unsigned long ALARM_STALE_MS = 5000;   // mat lien lac host qua lau -> tu tat coi
-const char* FW_VERSION = "combo-2.2";
+const char* FW_VERSION = "combo-2.3";
 
 const bool RELAY_ACTIVE_LOW = true;
 const unsigned long OPEN_TIME_MS = 3000;
@@ -48,6 +51,10 @@ long lastCmdId = 0;
 
 // coi bao dong do hub dieu khien: 0 im, 1 nuoc nguy hiem, 2 dot nhap, 3 thu coi
 int alarmCode = 0;
+int lightLevel = 0;          // 0..100, hub quyet dinh
+bool lightFlash = false;     // nhay den khi coi hu
+bool quietMode = false;      // che do im lang: coi cam, LED/LCD van bao
+int lightDuty = -1;
 unsigned long alarmSeen = 0;
 bool sirenOn = false;
 unsigned long sirenFlip = 0;
@@ -244,7 +251,7 @@ void ack(long id, const String& nonce) {
 
 void openDoor(long id, const String& nonce) {
   relay(true);
-  digitalWrite(LED_PIN, HIGH);
+  if (LIGHT_PIN != LED_PIN) digitalWrite(LED_PIN, HIGH);
   doorOpen = true;
   doorCloseAt = millis() + OPEN_TIME_MS;
   Serial.printf("MO KHOA (lenh #%ld)\n", id);
@@ -258,6 +265,15 @@ void setAlarm(int code) {
   alarmCode = code;
 }
 
+// Den phong: PWM, chinh do sang theo cam nhan mat (gamma ~2); khi coi hu va hub cho phep -> nhay
+void lightTick() {
+  int lv = lightLevel;
+  if (lightFlash && alarmCode > 0) lv = ((millis() / 300) % 2) ? 100 : 0;
+  int duty = (lv * lv * 255) / 10000;
+  if (lv > 0 && duty < 2) duty = 2;
+  if (duty != lightDuty) { ledcWrite(LIGHT_PIN, duty); lightDuty = duty; }
+}
+
 // Coi khong chan: dao trang thai theo nhip, LED GUI nhay cung nhip
 void sirenTick() {
   if (alarmCode > 0 && millis() - alarmSeen > ALARM_STALE_MS) setAlarm(0);
@@ -269,7 +285,7 @@ void sirenTick() {
   if (millis() - sirenFlip < period) return;
   sirenFlip = millis();
   sirenOn = !sirenOn;
-  if (ALARM_BUZZER) digitalWrite(BUZZER_PIN, sirenOn ? HIGH : LOW);
+  if (ALARM_BUZZER) digitalWrite(BUZZER_PIN, (sirenOn && !quietMode) ? HIGH : LOW);
   digitalWrite(LED_SEND_PIN, sirenOn ? HIGH : LOW);
 }
 
@@ -277,7 +293,9 @@ void pollHost() {
   if (WiFi.status() != WL_CONNECTED) return;
   String nonce = String(esp_random(), HEX) + String(esp_random(), HEX);
   // v=2: xin them dong "alarm" (hub cu khong gui dong nay -> van chay binh thuong)
-  String url = baseUrl() + "/poll?v=2&fw=" + FW_VERSION + "&nonce=" + nonce + "&sig=" + hmacHex(LOCK_KEY, "poll|" + nonce);
+  // lt = do sang den dang bat that, ky rieng de hub tin duoc
+  String url = baseUrl() + "/poll?v=2&fw=" + FW_VERSION + "&nonce=" + nonce + "&sig=" + hmacHex(LOCK_KEY, "poll|" + nonce) +
+               "&lt=" + String(lightLevel) + "&ls=" + hmacHex(LOCK_KEY, "lt|" + nonce + "|" + String(lightLevel));
 
   HTTPClient http;
   http.setConnectTimeout(1500);
@@ -290,46 +308,55 @@ void pollHost() {
   lastHostOk = millis();
   resp.trim();
 
-  // tach cac dong: dong 1 = none/open, sau do co the co "alarm ..." va "job ..."
-  String line1 = resp, line2 = "", line3 = "";
+  // dong 1 = none/open; cac dong sau: "alarm ...", "job ...", "light ..." (moi dong ky rieng theo nonce)
+  String line1 = resp;
   int nl = resp.indexOf('\n');
-  if (nl >= 0) {
-    line1 = resp.substring(0, nl);
-    String rest = resp.substring(nl + 1);
-    int nl2 = rest.indexOf('\n');
-    if (nl2 >= 0) { line2 = rest.substring(0, nl2); line3 = rest.substring(nl2 + 1); }
-    else line2 = rest;
-    line1.trim(); line2.trim(); line3.trim();
-  }
-  if (line3.startsWith("alarm ")) { String tmp = line2; line2 = line3; line3 = tmp; }
+  String rest = "";
+  if (nl >= 0) { line1 = resp.substring(0, nl); rest = resp.substring(nl + 1); }
+  line1.trim();
+  while (rest.length()) {
+    int e = rest.indexOf('\n');
+    String ln = e >= 0 ? rest.substring(0, e) : rest;
+    rest = e >= 0 ? rest.substring(e + 1) : "";
+    ln.trim();
+    int b1 = ln.indexOf(' '), b2 = ln.indexOf(' ', b1 + 1), b3 = ln.indexOf(' ', b2 + 1), b4 = ln.indexOf(' ', b3 + 1);
 
-  // "job <type> <jid> <fid> <sig>", sig = HMAC(lock_key, "job|nonce|type|jid|fid")
-  if (line3.startsWith("job ")) {
-    int b1 = line3.indexOf(' '), b2 = line3.indexOf(' ', b1 + 1), b3 = line3.indexOf(' ', b2 + 1), b4 = line3.indexOf(' ', b3 + 1);
-    if (b4 > 0) {
-      String type = line3.substring(b1 + 1, b2);
-      long jid = line3.substring(b2 + 1, b3).toInt();
-      int fid = line3.substring(b3 + 1, b4).toInt();
-      String sig = line3.substring(b4 + 1);
-      if (sig != hmacHex(LOCK_KEY, "job|" + nonce + "|" + type + "|" + String(jid) + "|" + String(fid))) {
+    // "alarm <code> <sig>", sig = HMAC(lock_key, "alarm|nonce|code")
+    if (ln.startsWith("alarm ") && b2 > 0) {
+      int ac = ln.substring(b1 + 1, b2).toInt();
+      if (ln.substring(b2 + 1) == hmacHex(LOCK_KEY, "alarm|" + nonce + "|" + String(ac)) && ac >= 0 && ac <= 3) {
+        setAlarm(ac);
+        alarmSeen = millis();
+      } else Serial.println("CANH BAO: lenh coi sai chu ky -> bo qua");
+
+    // "quiet <0|1> <sig>", sig = HMAC(lock_key, "quiet|nonce|q")
+    } else if (ln.startsWith("quiet ") && b2 > 0) {
+      int q = ln.substring(b1 + 1, b2).toInt();
+      if (ln.substring(b2 + 1) == hmacHex(LOCK_KEY, "quiet|" + nonce + "|" + String(q))) {
+        if ((q == 1) != quietMode) Serial.println(q ? "Che do im lang: BAT" : "Che do im lang: TAT");
+        quietMode = q == 1;
+        if (quietMode) digitalWrite(BUZZER_PIN, LOW);
+      } else Serial.println("CANH BAO: lenh im lang sai chu ky -> bo qua");
+
+    // "light <level> <flash> <sig>", sig = HMAC(lock_key, "light|nonce|level|flash")
+    } else if (ln.startsWith("light ") && b3 > 0) {
+      int lv = ln.substring(b1 + 1, b2).toInt();
+      int fl = ln.substring(b2 + 1, b3).toInt();
+      if (ln.substring(b3 + 1) == hmacHex(LOCK_KEY, "light|" + nonce + "|" + String(lv) + "|" + String(fl)) && lv >= 0 && lv <= 100) {
+        if (lv != lightLevel) Serial.printf("Den phong: %d%% -> %d%%\n", lightLevel, lv);
+        lightLevel = lv;
+        lightFlash = fl == 1;
+      } else Serial.println("CANH BAO: lenh den sai chu ky -> bo qua");
+
+    // "job <type> <jid> <fid> <sig>", sig = HMAC(lock_key, "job|nonce|type|jid|fid")
+    } else if (ln.startsWith("job ") && b4 > 0) {
+      String type = ln.substring(b1 + 1, b2);
+      long jid = ln.substring(b2 + 1, b3).toInt();
+      int fid = ln.substring(b3 + 1, b4).toInt();
+      if (ln.substring(b4 + 1) != hmacHex(LOCK_KEY, "job|" + nonce + "|" + type + "|" + String(jid) + "|" + String(fid))) {
         Serial.println("CANH BAO: viec tu host sai chu ky -> bo qua");
       } else if (jid > lastJobId && pendJob == 0) {
         pendJob = jid; pendType = type; pendFid = fid;
-      }
-    }
-  }
-
-  // dong 2: "alarm <code> <sig>", sig = HMAC(lock_key, "alarm|nonce|code")
-  if (line2.startsWith("alarm ")) {
-    int a1 = line2.indexOf(' ');
-    int a2 = line2.indexOf(' ', a1 + 1);
-    if (a2 > 0) {
-      int ac = line2.substring(a1 + 1, a2).toInt();
-      if (line2.substring(a2 + 1) == hmacHex(LOCK_KEY, "alarm|" + nonce + "|" + String(ac)) && ac >= 0 && ac <= 3) {
-        setAlarm(ac);
-        alarmSeen = millis();
-      } else {
-        Serial.println("CANH BAO: lenh coi sai chu ky -> bo qua");
       }
     }
   }
@@ -361,27 +388,54 @@ bool waitImage(const char* l1, const char* l2 = "") {
 }
 
 // Dang ky van tay vao o 'id'. jid > 0: viec tu app -> bao tung buoc cho hub. Tra ve buoc cuoi.
-String enrollFinger(int id, long jid = 0) {
+// Cho nhac tay ra HAN (khong thay ngon lien tuc 300 ms) -> lan chup sau la mot lan dat moi that su
+void waitLift() {
+  unsigned long t0 = millis(), clear = 0;
+  while (millis() - t0 < 10000) {
+    if (finger.getImage() == FINGERPRINT_NOFINGER) { if (!clear) clear = millis(); if (millis() - clear > 300) return; }
+    else clear = 0;
+    delay(40);
+  }
+}
+
+// Chup 1 anh vao bo dem 'slot' (1/2). Anh mo/thieu dac diem -> cho dat lai, toi da 3 lan.
+String capture(int slot, long jid, const char* step, const String& l1, const String& l2) {
+  for (int attempt = 1; attempt <= 3; attempt++) {
+    reportJob(jid, step);                                   // bao lai tien do -> hub khong coi la treo
+    if (!waitImage(l1.c_str(), l2.c_str())) return "fail_timeout";
+    uint8_t r = finger.image2Tz(slot);
+    if (r == FINGERPRINT_OK) return "";
+    show("Anh chua ro", attempt < 3 ? "Nhac ra, dat lai" : "", 1300);
+    waitLift();
+  }
+  return slot == 1 ? "fail_image1" : "fail_image2";
+}
+
+// Dang ky van tay vao o 'id'. jid > 0: viec tu app -> bao tung buoc cho hub. round 1..3: mau thu may (0 = le).
+String enrollFinger(int id, long jid = 0, int round = 0) {
   if (id < 1 || id > 127) { Serial.println("ID phai tu 1 den 127"); return "fail_id"; }
   if (!sensorOk) { show("Khong thay", "cam bien AS608", 1500); return "fail_sensor"; }
   if (jid > 0 && finger.loadModel(id) == FINGERPRINT_OK) {      // o da co van tay cu -> khong ghi de
-    show("O ID " + String(id) + " da co", "van tay cu", 2500);
+    show("O ID " + String(id) + " da co", "chon o khac...", 1500);
     return "fail_used";
   }
-  reportJob(jid, "place1");
-  if (!waitImage("Them van tay", ("ID " + String(id) + ": dat ngon").c_str())) return "fail_timeout";
-  if (finger.image2Tz(1) != FINGERPRINT_OK) { show("Anh lan 1 mo", "Thu lai", 1500); return "fail_image1"; }
+  String head = round ? "Mau " + String(round) + "/3 ID " + String(id) : "Them van tay";
+  String hint = round == 2 ? "Lech TRAI chut" : round == 3 ? "Lech PHAI chut" : "Dat giua, phu kin";
+  String r = capture(1, jid, "place1", head, hint);
+  if (r.length()) return r;
   show("Tot! Nhac ngon", "tay ra");
   reportJob(jid, "lift");
-  delay(1000);
-  unsigned long t0 = millis();
-  while (finger.getImage() != FINGERPRINT_NOFINGER && millis() - t0 < 10000) delay(50);
-  reportJob(jid, "place2");
-  if (!waitImage("Dat lai CUNG", "ngon tay do")) return "fail_timeout";
-  if (finger.image2Tz(2) != FINGERPRINT_OK) { show("Anh lan 2 mo", "Thu lai", 1500); return "fail_image2"; }
-  if (finger.createModel() != FINGERPRINT_OK) { show("2 lan khong khop", "Thu lai", 2000); return "fail_mismatch"; }
+  waitLift();
+  for (int attempt = 1; attempt <= 2; attempt++) {
+    r = capture(2, jid, "place2", "Dat lai CUNG", "ngon tay do");
+    if (r.length()) return r;
+    if (finger.createModel() == FINGERPRINT_OK) break;
+    if (attempt == 2) { show("2 lan khong khop", "Thu lai", 2000); return "fail_mismatch"; }
+    show("Chua khop lan 1", "Nhac ra, dat lai", 1500);
+    waitLift();
+  }
   if (finger.storeModel(id) != FINGERPRINT_OK) { show("Luu that bai", "", 1500); return "fail_store"; }
-  show("Da luu van tay", "ID " + String(id), 2000);
+  show(round && round < 3 ? "Xong mau " + String(round) + "/3" : "Da luu van tay", round && round < 3 ? "Nhac tay, cho..." : "ID " + String(id), 1800);
   blinkLed(2);
   return "done";
 }
@@ -394,7 +448,7 @@ void runPendingJob() {
   lastJobId = jid;
   reportJob(jid, "start");
   String r;
-  if (type == "enroll") r = enrollFinger(fid, jid);
+  if (type.startsWith("enroll")) r = enrollFinger(fid, jid, type.length() > 6 ? type.substring(6).toInt() : 0);
   else if (type == "delete") {
     r = (finger.deleteModel(fid) == FINGERPRINT_OK) ? "deleted" : "fail_delete";
     show(r == "deleted" ? "Da xoa van tay" : "Xoa that bai", "ID " + String(fid), 1500);
@@ -453,6 +507,8 @@ void setup() {
   Serial.println("Thu LED GUI (GPIO18) roi LED NHAN (GPIO23)");
   blinkLed(2);
   for (int i = 0; i < 2; i++) { digitalWrite(LED_PIN, HIGH); delay(150); digitalWrite(LED_PIN, LOW); delay(150); }
+  ledcAttach(LIGHT_PIN, 5000, 8);   // den phong: PWM 5 kHz, 8 bit
+  ledcWrite(LIGHT_PIN, 0);
 
   Serial2.begin(57600, SERIAL_8N1, FP_RX_PIN, FP_TX_PIN);
   finger.begin(57600);
@@ -485,7 +541,7 @@ void loop() {
 
   if (doorOpen && (long)(millis() - doorCloseAt) >= 0) {
     relay(false);
-    digitalWrite(LED_PIN, LOW);
+    if (LIGHT_PIN != LED_PIN) digitalWrite(LED_PIN, LOW);
     doorOpen = false;
     Serial.println("Khoa da dong lai");
   }
@@ -498,6 +554,7 @@ void loop() {
 
   // dong trang thai cho (khong de len thong bao dang giu)
   sirenTick();
+  lightTick();
 
   if (!doorOpen && (long)(millis() - holdUntil) >= 0) {
     if (alarmCode == 1) show("BAO DONG NUOC!", "Xem app/khoa van");

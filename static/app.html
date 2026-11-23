@@ -265,6 +265,18 @@ details summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:10px 0 
 .lgrp{font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--mut);text-transform:uppercase;margin:16px 0 2px}
 .lsum{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .lsum b.big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.light .srow{display:flex;gap:14px;align-items:center}.light b{font-size:17px;display:block}
+.bulb{width:64px;height:64px;border-radius:22px;border:0;display:grid;place-items:center;flex:none;background:rgba(127,127,127,.14);color:var(--mut);transition:.3s;cursor:pointer}
+.bulb svg{width:32px;height:32px}
+.bulb.on{color:#3a2a00;background:radial-gradient(circle at 50% 40%,#fff6c8,#ffd34d 55%,#ffb020);box-shadow:0 0 calc(10px + var(--lv,1)*30px) rgba(255,200,60,calc(.25 + var(--lv,1)*.45))}
+.light input[type=range]{padding:0;height:30px;accent-color:#ffb020;background:none;border:0;box-shadow:none}
+.tchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tchips .chip{padding:6px 11px;font-size:12.5px}
+.optrow{display:flex;align-items:center;gap:10px;padding:9px 0 0;font-size:13.5px}.optrow span{flex:1}
+.optrow .sw{transform:scale(.85)}
+.quietbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);font-size:13px}
+.quietbar .lbl{color:var(--mut);margin-right:2px}
+.siren.quiet{border-color:rgba(127,127,255,.45)}
 .b-on{background:rgba(46,204,113,.15);color:var(--ok)}.b-off{background:rgba(127,127,127,.15);color:var(--mut)}
 .banner{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:rgba(255,84,104,.14);border:1px solid rgba(255,84,104,.4);color:var(--txt);font-size:14px;margin:12px 0 0}
 .banner svg{color:var(--bad)}
@@ -327,7 +339,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:10px 0 
           <button class="qb" id="qOpen"><span class="c"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg></span>Mở cửa</button>
           <button class="qb w" id="qValve"><span class="c"><svg class="i" viewBox="0 0 24 24"><path d="M4 12h16M12 12V6M9 6h6"/><path d="M4 9v6M20 9v6"/></svg></span><span id="qValveTx">Van nước</span></button>
           <button class="qb w" id="qMute"><span class="c"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span><span id="qMuteTx">Còi báo</span></button>
-          <button class="qb" data-go="hist"><span class="c"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Lịch sử</button>
+          <button class="qb" id="qLight"><span class="c"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><span id="qLightTx">Đèn</span></button>
         </div>
         <div class="card">
           <h2>Hoạt động 24 giờ<span class="sp"></span><span class="legend"><span><i style="background:var(--acc)"></i>Mở cửa</span><span><i style="background:var(--bad)"></i>Sai</span></span></h2>
@@ -352,6 +364,24 @@ details summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:10px 0 
             <div style="flex:1;min-width:0"><b id="sirenState">–</b><div class="sub" id="sirenSub">Dùng chung: cảnh báo nước và chống đột nhập</div></div>
           </div>
           <div class="row"><button class="btn danger full" id="sirenMute">Tắt còi</button><button class="btn ghost" id="sirenTest">Thử 3 giây</button></div>
+          <div class="quietbar" id="quietBar">
+            <span class="lbl">Chế độ im lặng:</span>
+            <button class="chip" data-q="15">15 phút</button><button class="chip" data-q="60">1 giờ</button><button class="chip" data-q="-1">Đến khi bật lại</button>
+            <button class="chip hide" data-q="0" id="quietOff">Bật lại còi</button>
+          </div>
+          <div class="note" style="margin-top:8px">Im lặng thì còi không kêu nhưng LCD, đèn và app vẫn báo. Người nhà quét vân tay ở cửa cũng tắt được còi.</div>
+        </div>
+        <div class="card light hide" id="lightCard">
+          <h2>Đèn phòng<span class="sp"></span><span class="badge b-off" id="lightHw">–</span></h2>
+          <div class="srow">
+            <button class="bulb" id="bulb" aria-label="Bật tắt đèn"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+            <div style="flex:1;min-width:0"><b id="lightState">–</b><div class="sub" id="lightSub">LED trên board cửa mô phỏng đèn phòng</div>
+              <input type="range" id="lightLv" min="5" max="100" step="5" aria-label="Độ sáng"></div>
+          </div>
+          <div class="tchips" id="lightTimer"><span class="sub" style="align-self:center">Tự tắt sau:</span>
+            <button class="chip" data-t="15">15 phút</button><button class="chip" data-t="30">30 phút</button><button class="chip" data-t="60">1 giờ</button><button class="chip" data-t="0">Không hẹn</button></div>
+          <div class="optrow"><span>Tự sáng 3 phút khi mở cửa buổi tối</span><button class="sw" id="swAutoDoor" aria-label="Tự sáng khi mở cửa"></button></div>
+          <div class="optrow"><span>Nháy đèn khi có báo động</span><button class="sw" id="swFlash" aria-label="Nháy khi báo động"></button></div>
         </div>
         <div class="card"><h2>Cần chú ý<span class="sp"></span><button class="link" data-go="hist">Xem tất cả</button></h2><div id="attn"></div></div>
       </div>
@@ -772,11 +802,15 @@ function renderHome(lockOn, doorOpen, wl){
   if (alarm) $('alarmText').textContent = `Nước: ${W.status_vi}. ${W.actuators.valve_state === 'CLOSED' ? 'Van đã tự đóng.' : 'Hãy kiểm tra van.'}`;
   // còi dùng chung
   const sr = S.siren || {code:0,label:'–',active:false,hw_online:false};
-  $('sirenCard').classList.toggle('on', sr.active);
-  $('sirenState').textContent = sr.active ? 'ĐANG HÚ: ' + sr.label : 'Im lặng';
+  $('sirenCard').classList.toggle('on', sr.active && sr.sounding !== false);
+  $('sirenCard').classList.toggle('quiet', !!sr.quiet);
+  $('sirenState').textContent = sr.active ? (sr.sounding === false ? 'ĐANG BÁO (còi im): ' : 'ĐANG HÚ: ') + sr.label : sr.quiet ? 'Chế độ im lặng' : 'Sẵn sàng';
   $('sirenSub').textContent = sr.code === 2 ? `Nhiều lần vân tay sai · còn ${sr.intrusion_left} giây` : sr.code === 1 ? 'Hệ thống nước đang báo động' : 'Dùng chung: cảnh báo nước và chống đột nhập';
-  $('sirenHw').textContent = sr.hw_online ? 'CÒI TRÊN BOARD CỬA' : 'BOARD CHƯA CÓ CÒI';
-  $('sirenHw').className = 'badge ' + (sr.hw_online ? 'b-on' : 'b-off');
+  $('sirenHw').textContent = sr.quiet ? (sr.quiet_forever ? 'IM LẶNG' : 'IM LẶNG · CÒN ' + Math.max(1, Math.round((sr.quiet_until - Date.now()/1000)/60)) + ' PHÚT') : sr.hw_online ? 'CÒI TRÊN BOARD CỬA' : 'BOARD CHƯA CÓ CÒI';
+  $('sirenHw').className = 'badge ' + (sr.quiet ? 'r-admin' : sr.hw_online ? 'b-on' : 'b-off');
+  $('quietBar').querySelectorAll('[data-q]').forEach(b => { b.disabled = !canOpen; if (b.dataset.q !== '0') b.classList.toggle('hide', !!sr.quiet); });
+  $('quietOff').classList.toggle('hide', !sr.quiet);
+  renderLight();
   $('sirenMute').disabled = !sr.active || !canOpen;
   $('sirenTest').classList.toggle('hide', !canAdmin);
   // nút nhanh
@@ -785,6 +819,8 @@ function renderHome(lockOn, doorOpen, wl){
   $('qValve').disabled = !wOk || !canOpen; $('qMute').disabled = !sr.active || !canOpen;
   $('qValveTx').textContent = wOk ? (W.actuators.valve_state === 'OPEN' ? 'Đóng van' : 'Mở van') : 'Van nước';
   $('qMuteTx').textContent = sr.active ? 'Tắt còi' : 'Còi im';
+  const Lq = S.light; $('qLight').disabled = !Lq || !canOpen; $('qLight').classList.toggle('w', !!(Lq && Lq.on));
+  $('qLightTx').textContent = Lq && Lq.on ? 'Tắt đèn' : 'Bật đèn';
   // thống kê
   const mid = new Date(); mid.setHours(0,0,0,0); const m0 = mid/1000;
   const td = H.filter(e => e.ts >= m0);
@@ -852,7 +888,9 @@ function renderWater(){
   $('cAuto').disabled = a.valve_mode === 'AUTO'; $('cAutoS').textContent = a.valve_mode === 'AUTO' ? 'Đang tự động' : 'Đang thủ công, bấm để trả lại';
   $('cMuteB').textContent = a.alarm_muted ? 'Bật còi' : 'Tắt tiếng còi'; $('cMuteS').textContent = a.alarm_active ? (a.alarm_muted ? 'Đang báo, đã tắt tiếng' : 'ĐANG KÊU') : 'Không báo động';
   $('cSampleB').textContent = a.sample_preserved ? 'Đặt lại bình' : 'Lấy mẫu ngay'; $('cSampleS').textContent = a.sample_preserved ? 'Đã giữ mẫu lúc ' + new Date(a.sample_preserved_at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}) : 'Bình mẫu trống';
-  ['cValve','cMute'].forEach(i => { if (!canOpen) $(i).disabled = true; else $(i).disabled = false; });
+  $('cValve').disabled = !canOpen;
+  $('cMute').disabled = !canOpen || !(a.alarm_active || a.alarm_muted);
+  if (!a.alarm_active && !a.alarm_muted) $('cMuteS').textContent = 'Nước không báo động · tắt mọi còi ở Tổng quan';
   if (!canOpen) $('cAuto').disabled = true;
   $('cSample').disabled = !canAdmin;
   $('wReason').textContent = a.last_actuation_reason ? 'Lần chấp hành gần nhất: ' + a.last_actuation_reason : '';
@@ -933,6 +971,51 @@ async function loadScenarios(){
     $('scn').value = d.active || 'normal';
   }catch(e){}
 }
+
+/* ---------- đèn phòng ---------- */
+let lvDrag = false;
+function renderLight(){
+  const L = S && S.light; $('lightCard').classList.toggle('hide', !L);
+  if (!L) return;
+  $('bulb').classList.toggle('on', L.on); $('bulb').style.setProperty('--lv', (L.level/100).toFixed(2));
+  $('bulb').disabled = !canOpen;
+  $('lightState').textContent = L.on ? `Đang bật · ${L.level}%` : 'Đang tắt';
+  const parts = [];
+  if (L.on && L.off_in != null) parts.push(`tự tắt sau ${L.off_in >= 120 ? Math.round(L.off_in/60) + ' phút' : L.off_in + ' giây'}`);
+  if (L.on && L.auto) parts.push('tự bật vì mở cửa buổi tối');
+  if (!L.supported) parts.push('board chưa hỗ trợ: nạp firmware combo-2.3');
+  else if (!L.online) parts.push('board offline, sẽ áp dụng khi có mạng');
+  else if (!L.synced) parts.push('đang gửi tới board…');
+  $('lightSub').textContent = parts.length ? parts.join(' · ') : 'LED trên board cửa mô phỏng đèn phòng';
+  $('lightHw').textContent = !L.supported ? 'CHƯA HỖ TRỢ' : !L.online ? 'BOARD OFFLINE' : L.synced ? (L.hw_level ? `BOARD: ${L.hw_level}%` : 'BOARD: TẮT') : 'ĐANG GỬI…';
+  $('lightHw').className = 'badge ' + (L.supported && L.online && L.synced ? 'b-on' : 'b-off');
+  if (!lvDrag) $('lightLv').value = L.level;
+  $('lightLv').disabled = !canOpen;
+  $('lightTimer').querySelectorAll('[data-t]').forEach(b => { b.disabled = !canOpen || !L.on; b.classList.remove('sel'); });
+  $('swAutoDoor').classList.toggle('on', L.auto_door); $('swFlash').classList.toggle('on', L.alarm_flash);
+}
+async function lightSet(body, ok){
+  try{ const r = await postJ('/api/lights/set', body);
+    if (!r.ok){ toast(r.status === 403 ? await r.text() : 'Không đổi được đèn', true); return; }
+    S.light = await r.json(); renderLight(); if (ok) toast(ok); buzz(15); fast = Date.now() + 3000;
+  }catch(e){}
+}
+const lightToggle = () => S && S.light && lightSet({on: !S.light.on}, S.light.on ? 'Đã tắt đèn' : 'Đã bật đèn');
+$('bulb').onclick = lightToggle; $('qLight').onclick = lightToggle;
+$('lightLv').oninput = () => { lvDrag = true; $('lightState').textContent = `Độ sáng ${$('lightLv').value}%`; };
+$('lightLv').onchange = () => { lvDrag = false; lightSet({level: +$('lightLv').value, on: true}); };
+$('lightTimer').onclick = e => { const b = e.target.closest('[data-t]'); if (b) lightSet({timer: +b.dataset.t}, +b.dataset.t ? `Đèn tự tắt sau ${b.textContent}` : 'Đã bỏ hẹn giờ'); };
+$('swAutoDoor').onclick = () => S.light && lightSet({auto_door: !S.light.auto_door});
+$('swFlash').onclick = () => S.light && lightSet({alarm_flash: !S.light.alarm_flash});
+$('quietBar').onclick = async e => {
+  const b = e.target.closest('[data-q]'); if (!b) return;
+  const m = +b.dataset.q;
+  try{ const r = await postJ('/api/siren/quiet', {minutes: m});
+    if (!r.ok) return toast(r.status === 403 ? await r.text() : 'Không thực hiện được', true);
+    S.siren = await r.json(); render(); buzz(20);
+    toast(m === 0 ? 'Đã bật lại còi' : m < 0 ? 'Còi im lặng đến khi bật lại' : `Còi im lặng ${b.textContent}`);
+  }catch(e){}
+};
 
 /* ---------- thông báo ---------- */
 function agoTs(ts){ const s = Date.now()/1000 - ts; return s < 60 ? 'vừa xong' : s < 3600 ? Math.round(s/60) + ' phút trước' : s < 86400 ? Math.round(s/3600) + ' giờ trước' : dayLabel(ts) + ' ' + hm(ts); }
@@ -1045,18 +1128,20 @@ function renderAdmin(){
   const opts = A.users.filter(u => u.active).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
   [$('fUser'), $('aUser')].forEach(s => { const v = s.value; if (s.dataset.o !== opts){ s.innerHTML = opts; s.dataset.o = opts; if (v) s.value = v; } });
   $('fCount').textContent = A.fingers.length + ' / 127';
-  $('fingers').innerHTML = A.fingers.length ? A.fingers.map(f => `<div class="urow"><div class="av fp">${f.fid}</div><div class="mt"><b>${esc(f.name)}${f.active ? '' : ' <span class="badge r-off">KHÔNG MỞ ĐƯỢC</span>'}</b><span class="sub">${f.label ? esc(f.label) + ' · ' : ''}thêm ${new Date(f.created*1000).toLocaleDateString('vi-VN')}</span></div><div class="acts2">${canAdmin ? `<button class="btn ghost mini" data-f="${f.fid}" aria-label="Xóa vân tay ID ${f.fid}">Xóa</button>` : ''}</div></div>`).join('') : '<div class="empty">Chưa có vân tay nào được gán</div>';
+  const groups = [];   // gop cac mau cua cung mot ngon (cung nguoi + cung ten ngon)
+  for (const f of A.fingers){ const g = groups.find(x => x.user_id === f.user_id && x.label === f.label && f.label); if (g) g.fids.push(f.fid); else groups.push({...f, fids:[f.fid]}); }
+  $('fingers').innerHTML = groups.length ? groups.map(f => `<div class="urow"><div class="av fp">${f.fids.length > 1 ? f.fids.length + '×' : f.fid}</div><div class="mt"><b>${esc(f.name)}${f.active ? '' : ' <span class="badge r-off">KHÔNG MỞ ĐƯỢC</span>'}</b><span class="sub">${f.label ? esc(f.label) + ' · ' : ''}${f.fids.length > 1 ? f.fids.length + ' mẫu, ID ' + f.fids.join(', ') : 'ID ' + f.fid + ' · 1 mẫu'} · thêm ${new Date(f.created*1000).toLocaleDateString('vi-VN')}</span></div><div class="acts2">${canAdmin ? `<button class="btn ghost mini" data-f="${f.fids.join(',')}" aria-label="Xóa vân tay ${esc(f.label || 'ID ' + f.fid)}">Xóa</button>` : ''}</div></div>`).join('') : '<div class="empty">Chưa có vân tay nào được gán</div>';
   const j = A.job, busy = jobActive();
   $('fEnroll').disabled = !canAdmin || busy || !A.board_jobs || !A.users.some(u => u.active);
   $('enrollNote').innerHTML = !A.board_jobs
-    ? 'Board cửa đang offline hoặc chạy firmware cũ, chưa thêm vân tay từ app được. Nạp firmware <b>combo-2.1</b>, hoặc dùng cách cũ (Serial Monitor gõ <b>e&lt;ID&gt;</b>) rồi gán ID ở cuối thẻ này.'
-    : busy ? 'Đến board cửa và làm theo màn hình LCD.' : `Sẽ lưu vào ô <b>ID ${A.next_free ?? '–'}</b> của cảm biến. Bấm nút, rồi đến board cửa: đặt ngón tay → nhấc ra → đặt lại cùng ngón đó.`;
+    ? 'Board cửa đang offline hoặc chạy firmware cũ, chưa thêm vân tay từ app được. Nạp firmware <b>combo-2.3</b>, hoặc dùng cách cũ (Serial Monitor gõ <b>e&lt;ID&gt;</b>) rồi gán ID ở cuối thẻ này.'
+    : busy ? 'Đến board cửa và làm theo màn hình LCD.' : `Bấm nút rồi đến board cửa, làm theo LCD. ${A.dev && A.dev.door && A.dev.door.light ? 'Mỗi ngón lưu <b>3 mẫu</b>: lần 1 đặt giữa, lần 2 hơi lệch trái, lần 3 hơi lệch phải. Đặt phẳng, phủ kín mặt kính, ấn nhẹ.' : 'Đặt ngón → nhấc ra → đặt lại cùng ngón. Firmware mới (combo-2.3) lưu 3 mẫu mỗi ngón, quét nhạy hơn nhiều.'}`;
   const show = j && (busy || Date.now()/1000 - j.updated < 20);
   $('job').classList.toggle('hide', !show);
   if (show){
     const enroll = j.type === 'enroll', idx = j.state === 'done' ? 4 : (ENROLL_IDX[j.step] ?? 1);
     $('job').className = 'job' + (j.state === 'failed' ? ' bad' : j.state === 'done' ? ' good' : '');
-    $('jobTitle').textContent = enroll ? `Thêm vân tay ID ${j.fid} cho ${j.user_name}${j.label ? ' (' + j.label + ')' : ''}` : `Xóa ID ${j.fid} khỏi cảm biến`;
+    $('jobTitle').textContent = enroll ? `Thêm vân tay cho ${j.user_name}${j.label ? ' (' + j.label + ')' : ''}${j.rounds > 1 ? ` · mẫu ${j.state === 'done' ? j.rounds : j.round}/${j.rounds}` : ''} · ô ID ${j.fid}` : `Xóa ID ${j.fid} khỏi cảm biến`;
     $('jobSteps').innerHTML = enroll ? [0,1,2,3].map(i => `<i class="${j.state === 'failed' ? (i <= idx ? 'bad' : '') : i < idx ? 'ok' : i === idx ? 'on' : ''}"></i>`).join('') : '';
     $('jobLbl').classList.toggle('hide', !enroll);
     $('jobMsg').textContent = j.msg; $('jobCancel').classList.toggle('hide', !busy || !canAdmin);
@@ -1083,10 +1168,10 @@ $('aGo').onclick = async () => {
 };
 $('fingers').onclick = async e => {
   const b = e.target.closest('[data-f]'); if (!b) return;
-  const fid = b.dataset.f, f = A.fingers.find(x => String(x.fid) === fid);
-  if (!confirm(`Xóa vân tay ID ${fid} của ${f ? f.name : '?'}? Người đó sẽ không mở cửa được bằng ngón này nữa.`)) return;
-  const r = await act(`/api/admin/fingers/${fid}/delete`, {});
-  if (r){ toast(r.sensor_delete_queued ? 'Đã xóa, board đang xóa khỏi cảm biến' : 'Đã thu hồi quyền mở (cảm biến xóa sau khi board online)'); loadAdmin(); }
+  const fids = b.dataset.f.split(','), f = A.fingers.find(x => String(x.fid) === fids[0]);
+  if (!confirm(`Xóa vân tay ${f && f.label ? '"' + f.label + '" ' : ''}của ${f ? f.name : '?'} (${fids.length} mẫu, ID ${fids.join(', ')})? Người đó sẽ không mở cửa được bằng ngón này nữa.`)) return;
+  let r = null; for (const id of fids) r = await act(`/api/admin/fingers/${id}/delete`, {});
+  if (r){ toast(r.board_online ? 'Đã xóa, board đang xóa khỏi cảm biến' : 'Đã thu hồi quyền mở (cảm biến xóa khi board online)'); loadAdmin(); }
 };
 $('users').onclick = async e => {
   const b = e.target.closest('[data-u]'); if (!b) return;

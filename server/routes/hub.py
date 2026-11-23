@@ -42,7 +42,7 @@ PUBLIC_API = {"/api/auth/state", "/api/auth/login", "/api/auth/setup"}
 SELF_POST = {"/api/auth/logout", "/api/auth/password", "/api/auth/sessions/revoke", "/api/notifications/read"}
 GUEST_GET = {"/api/lock/status", "/api/auth/me", "/api/auth/sessions"}
 CONTROL_POST = {"/api/lock/open", "/api/actuators/valve", "/api/actuators/alarm",
-                "/api/water/valve", "/api/water/alarm", "/api/siren/mute"}
+                "/api/water/valve", "/api/water/alarm", "/api/siren/mute", "/api/siren/quiet", "/api/lights/set"}
 GUEST_POST = {"/api/lock/open"}
 MEMBER_POST = CONTROL_POST - GUEST_POST
 
@@ -327,6 +327,8 @@ async def lock_status(request: Request):
     u = me(request)
     st.update({"remote": u["remote"], "can_open": u["can_open"], "can_admin": u["can_admin"],
                "siren": svc.siren_status(), "me": u, "my_fingers": acc.fingers_of(u["id"])})
+    if u["role"] != "guest":
+        st["light"] = svc.light_status()
     if u["role"] == "guest":
         st["events"], st["today"] = [], {}
     else:
@@ -375,6 +377,50 @@ async def siren_mute(request: Request):
     intr = svc.silence_intrusion()
     svc.log(f"Tắt còi báo động ({who(request)})" if (water or intr) else f"Bấm tắt còi khi còi đang im ({who(request)})")
     return PlainTextResponse("ok")
+
+
+@router.post("/api/siren/quiet")
+async def siren_quiet(request: Request):
+    d = await body_json(request)
+    try:
+        m = int(d.get("minutes", 0))
+    except (TypeError, ValueError):
+        return err("Số phút không hợp lệ")
+    if m not in (0, -1) and not 1 <= m <= 24 * 60:
+        return err("Chọn từ 1 phút tới 24 giờ")
+    if m != 0:
+        svc.silence_all()                       # im lang = cung tat luon coi dang keu
+    svc.set_quiet(m, who(request), request.state.user["id"])
+    return svc.siren_status()
+
+
+@router.get("/api/lights")
+async def lights():
+    return svc.light_status()
+
+
+@router.post("/api/lights/set")
+async def lights_set(request: Request):
+    d = await body_json(request)
+    kw = {}
+    try:
+        if "on" in d:
+            kw["on"] = bool(d["on"])
+        if d.get("level") is not None:
+            kw["level"] = int(d["level"])
+        if d.get("timer") is not None:
+            kw["timer_min"] = int(d["timer"])
+            if not 0 <= kw["timer_min"] <= 24 * 60:
+                raise ValueError
+        for k in ("auto_door", "alarm_flash"):
+            if k in d:
+                kw[k] = bool(d[k])
+    except (TypeError, ValueError):
+        return err("Giá trị không hợp lệ")
+    if not kw:
+        return err("Không có gì để đổi")
+    svc.set_light(who=who(request), uid=request.state.user["id"], **kw)
+    return svc.light_status()
 
 
 @router.post("/api/siren/test")
@@ -470,7 +516,9 @@ async def admin_finger_enroll(request: Request):
     if not svc.device_info()["jobs"]:
         return err("Board cửa chưa sẵn sàng (offline hoặc firmware cũ chưa hỗ trợ đăng ký từ app)", 409)
     try:
-        j = svc.queue_job("enroll", fid, u["id"], (d.get("label") or "")[:40], u["name"])
+        from lock.service import ENROLL_ROUNDS
+        rounds = ENROLL_ROUNDS if svc.fw_has("multi") else 1
+        j = svc.queue_job("enroll", fid, u["id"], (d.get("label") or "")[:40], u["name"], rounds)
     except ValueError as e:
         return err(e, 409)
     svc.log(f"{request.state.user['name']} bắt đầu thêm vân tay ID {fid} cho {u['name']}")
@@ -495,15 +543,10 @@ async def admin_finger_assign(request: Request):
 @router.post("/api/admin/fingers/{fid}/delete")
 async def admin_finger_delete(fid: int, request: Request):
     n = acc.remove_finger(fid)                   # thu hoi quyen NGAY, ke ca khi board offline
-    queued = False
-    if svc.device_info()["jobs"]:
-        try:
-            svc.queue_job("delete", fid)
-            queued = True
-        except ValueError:
-            pass
-    svc.log(f"{request.state.user['name']} xóa vân tay ID {fid}" + ("" if queued else " (cảm biến sẽ xóa sau)"))
-    return {"removed": n, "sensor_delete_queued": queued}
+    svc.queue_delete(fid)                        # cam bien xoa khi board ranh / online lai
+    online = svc.device_info()["jobs"]
+    svc.log(f"{request.state.user['name']} xóa vân tay ID {fid}" + ("" if online else " (cảm biến sẽ xóa khi board online)"))
+    return {"removed": n, "sensor_delete_queued": True, "board_online": online}
 
 
 @router.get("/api/admin/fingers/job")
@@ -651,7 +694,7 @@ async def water_watch_loop():
         if prev is not None and cur != prev and cur in WATER_LEVELS:
             lvl = WATER_LEVELS[cur]
             svc.log(f"Nước: {WATER_VI[cur]}", "info" if lvl == 0 else ("warn" if lvl < 3 else "fail"), "water")
-        if cur == "NORMAL" and re_.state.alarm_muted:
+        if prev is not None and prev != "NORMAL" and cur == "NORMAL" and re_.state.alarm_muted:
             re_.set_alarm_mute(False)
             svc.log("Còi nước tự bật lại vì nước đã bình thường", "info", "water")
         prev = cur

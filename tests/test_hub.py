@@ -73,11 +73,13 @@ def scan(c, ok, fid, conf=80, ctr=None, key=KA):
                                  "sig": H(key, f"scan|{o}|{fid}|{conf}|{ctr}")})
 
 
-def poll(c, v2=False, headers=None):
+def poll(c, v2=False, headers=None, fw="combo-test", lt=None):
     nonce = os.urandom(6).hex()
     q = {"nonce": nonce, "sig": H(KB, "poll|" + nonce)}
     if v2:
-        q.update(v="2", fw="combo-test")
+        q.update(v="2", fw=fw)
+    if lt is not None:
+        q.update(lt=str(lt), ls=H(KB, f"lt|{nonce}|{lt}"))
     return nonce, c.get("/poll", params=q, headers=headers or {})
 
 
@@ -349,8 +351,9 @@ def test_enroll_never_overwrites_unknown_sensor_slot(lan):
     report(lan, job["id"], "start")
     report(lan, job["id"], "fail_used")                       # o tren cam bien da co van tay cu
     j = lan.get("/api/admin/fingers/job").json()["job"]
-    assert j["state"] == "failed" and "đã có vân tay cũ" in j["msg"]
+    assert j["state"] == "queued" and j["fid"] != first        # hub tu chuyen sang o trong ke tiep
     assert lan.get("/api/admin/fingers").json()["next_free"] != first
+    lan.post("/api/admin/fingers/job/cancel")
 
 
 # ---------------- tin cay thap, thong bao, lab ----------------
@@ -401,3 +404,88 @@ def test_lab_blocked_for_members_and_tunnel(lan, local, login):
         login(m, "labm", "pass-labm-1")
         assert m.post("/api/admin/lab/run", json={"id": "unknown"}).status_code == 403
     assert local.post("/api/admin/lab/run", json={"id": "unknown"}, headers=TUN).status_code == 403
+
+
+
+# ---------------- den phong, che do im lang, 3 mau ----------------
+def test_room_light_remote_and_signed_ack(local):
+    poll(local, v2=True, fw="combo-2.3")
+    r = local.post("/api/lights/set", json={"on": True, "level": 70, "timer": 15}, headers=TUN)   # tu xa duoc
+    assert r.status_code == 200 and r.json()["output"] == 70 and r.json()["off_in"] > 800
+    nonce, pr = poll(local, v2=True, fw="combo-2.3", lt=0)
+    ln = lines(pr)["light"]
+    assert ln[1:3] == ["70", "1"] and ln[3] == H(KB, f"light|{nonce}|70|1")
+    poll(local, v2=True, fw="combo-2.3", lt=70)
+    assert local.get("/api/lights").json()["synced"] is True
+    nonce = "abc"                                             # bao do sang sai chu ky -> bo qua
+    local.get("/poll", params={"nonce": nonce, "sig": H(KB, "poll|abc"), "v": "2", "fw": "combo-2.3", "lt": "5", "ls": "x"})
+    assert local.get("/api/lights").json()["hw_level"] == 70
+    assert "light" not in lines(poll(local, v2=True)[1])     # firmware cu: khong gui dong den
+    local.post("/api/lights/set", json={"on": False})
+    assert local.post("/api/lights/set", json={"level": "x"}).status_code == 400
+
+
+def test_light_auto_on_when_door_opens_at_night(lan, monkeypatch):
+    lan.post("/api/lights/set", json={"on": False, "auto_door": True})
+    monkeypatch.setattr(type(nat.svc), "is_dark", staticmethod(lambda: True))
+    scan(lan, True, 3)
+    nonce, r = poll(lan)
+    cid = r.text.split()[1]
+    lan.post("/ack", data={"cmd": cid, "nonce": nonce, "sig": H(KB, f"ack|{nonce}|{cid}")})
+    L = lan.get("/api/lights").json()
+    assert L["on"] and L["auto"] and 170 <= L["off_in"] <= 180
+    lan.post("/api/lights/set", json={"on": False})
+
+
+def test_quiet_mode(lan, login):
+    poll(lan, v2=True, fw="combo-2.3")
+    assert lan.post("/api/siren/quiet", json={"minutes": 60}).json()["quiet"] is True
+    for _ in range(5):
+        scan(lan, False, 0)
+    nonce, r = poll(lan, v2=True, fw="combo-2.3")
+    ln = lines(r)
+    assert ln["alarm"][1] == "2" and ln["quiet"][1] == "1" and ln["quiet"][2] == H(KB, f"quiet|{nonce}|1")
+    st = lan.get("/api/lock/status").json()["siren"]
+    assert st["active"] and not st["sounding"]
+    assert lines(poll(lan, v2=True, fw="combo-2.2")[1])["alarm"][1] == "0"   # firmware cu: khong gui lenh hu
+    assert lan.post("/api/siren/quiet", json={"minutes": 99999}).status_code == 400
+    lan.post("/api/siren/quiet", json={"minutes": 0})
+    assert lines(poll(lan, v2=True, fw="combo-2.3")[1])["quiet"][1] == "0"
+    nat.svc.silence_intrusion()
+
+
+def test_valid_finger_silences_siren(lan):
+    for _ in range(5):
+        scan(lan, False, 0)
+    assert _alarm(lan) == 2
+    assert scan(lan, True, 3).text == "queued"
+    assert _alarm(lan) == 0
+    assert any("Tắt còi bằng vân tay" in e["text"] for e in lan.get("/api/history?n=5").json()["events"])
+    poll(lan)
+
+
+def test_three_templates_per_finger_with_new_firmware(lan):
+    u = make_user(lan, "ba1")
+    poll(lan, v2=True, fw="combo-2.3")
+    j = lan.post("/api/admin/fingers/enroll", json={"user_id": u["id"], "label": "cái"}).json()
+    assert j["rounds"] == 3
+    fids = []
+    for rnd in (1, 2, 3):
+        nonce, pr = poll(lan, v2=True, fw="combo-2.3")
+        jl = lines(pr)["job"]
+        assert jl[1] == f"enroll{rnd}" and jl[4] == H(KB, f"job|{nonce}|{jl[1]}|{jl[2]}|{jl[3]}")
+        for s in ("start", "place1", "lift", "place2", "done"):
+            report(lan, int(jl[2]), s)
+        fids.append(int(jl[3]))
+    mine = [f["fid"] for f in lan.get("/api/admin/fingers").json()["fingers"] if f["user_id"] == u["id"]]
+    assert sorted(mine) == sorted(fids) and len(set(fids)) == 3
+    for f in fids:
+        lan.post(f"/api/admin/fingers/{f}/delete")
+    seen = set()
+    for _ in range(6):                                          # hang doi xoa: lan luot tung o
+        jl = lines(poll(lan, v2=True, fw="combo-2.3")[1]).get("job")
+        if jl:
+            seen.add(int(jl[3]))
+            report(lan, int(jl[2]), "start")
+            report(lan, int(jl[2]), "deleted")
+    assert seen == set(fids)

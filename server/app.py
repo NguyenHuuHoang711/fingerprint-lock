@@ -123,6 +123,13 @@ async def lifespan(app: FastAPI):
     init_services(app_state)
     # Coi tren board cua keu khi he thong nuoc bao dong (chua bi tat tieng)
     lock_svc.water_alarm = lambda: rule_engine.state.alarm_active and not rule_engine.state.alarm_muted
+
+    def _water_mute():
+        if rule_engine.state.alarm_active and not rule_engine.state.alarm_muted:
+            rule_engine.set_alarm_mute(True)
+            return True
+        return False
+    lock_svc.water_mute = _water_mute
     nat.init_hub(app_state, lock_svc, accounts)
 
     # 6. Subscribe anomaly detection pipeline to telemetry events

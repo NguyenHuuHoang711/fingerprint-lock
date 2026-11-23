@@ -17,6 +17,9 @@ Dự án gốc là **Smart Water Guardian** (giám sát an toàn nguồn nước
 
 ## Còi báo động dùng chung
 
+Khi còi kêu quá lâu/ồn: **Tắt còi** (lần báo đang kêu), **Chế độ im lặng** 15 phút / 1 giờ / đến khi bật lại (còi câm nhưng LCD, đèn, app vẫn báo; Thử còi vẫn kêu), hoặc **quét vân tay hợp lệ ở cửa** là còi im.
+
+
 | Nguồn | Khi nào hú | Nhịp còi | LCD board cửa |
 |---|---|---|---|
 | Nước | Hệ thống nước báo động (nghi ô nhiễm, rò điện…) | nhanh 250 ms | `BAO DONG NUOC!` |
@@ -102,12 +105,16 @@ Mở địa chỉ `https://….trycloudflare.com` trên điện thoại, đăng 
 **Thêm vân tay từ app** (cần firmware `combo-2.1` trở lên):
 
 1. Tab **Quản trị** → thẻ **Vân tay** → chọn người, ghi ngón nào → **Thêm vân tay mới**.
-2. Đến board cửa, làm theo LCD: đặt ngón → nhấc ra → đặt lại cùng ngón đó. App hiện từng bước theo thời gian thực.
+2. Đến board cửa, làm theo LCD. Mỗi ngón lưu **3 mẫu** (firmware 2.3): lần 1 đặt giữa, lần 2 hơi lệch trái, lần 3 hơi lệch phải; mỗi mẫu đặt → nhấc ra → đặt lại. Ảnh mờ thì board cho đặt lại. Đặt phẳng, phủ kín mặt kính, ấn nhẹ. App hiện từng bước theo thời gian thực.
 3. Xong là người đó mở cửa được ngay; lịch sử ghi tên người mở.
 
-Hub tự chọn ô trống trên cảm biến. Nếu ô đó đã có vân tay cũ (thêm qua Serial), board **không ghi đè** mà báo lỗi, lần sau hub chọn ô khác. **Xóa** vân tay thu hồi quyền mở ngay lập tức, kể cả khi board đang offline (board xóa khỏi cảm biến khi online lại). Khóa hoặc xóa một tài khoản cũng làm vân tay của người đó hết mở được.
+Hub tự chọn ô trống trên cảm biến. Nếu ô đó đã có vân tay cũ (thêm qua Serial), board **không ghi đè** và hub tự chuyển sang ô trống kế tiếp. Ngón chỉ có 1 mẫu (thêm bằng firmware cũ) hay quét trượt: xóa đi và thêm lại để có 3 mẫu. **Xóa** vân tay thu hồi quyền mở ngay lập tức, kể cả khi board đang offline (board xóa khỏi cảm biến khi online lại). Khóa hoặc xóa một tài khoản cũng làm vân tay của người đó hết mở được.
 
 Cách cũ (firmware cũ, hoặc không có app): Serial Monitor 115200, gõ `e3` rồi làm theo LCD, sau đó vào **Quản trị → Gán ID đã đăng ký sẵn**. Lệnh khác: `d3` (xóa), `c` (đếm), `x` rồi `xx` (xóa hết).
+
+## Đèn phòng (mô phỏng)
+
+LED NHẬN (GPIO23) trên board cửa đóng vai đèn phòng (firmware `combo-2.3`). Trên **Tổng quan**: bấm bóng đèn để bật/tắt (từ xa cũng được), kéo thanh độ sáng (PWM), hẹn giờ tự tắt, **tự sáng 3 phút khi mở cửa buổi tối** (18h–6h), **nháy khi có báo động**. Board gửi lại độ sáng đang bật (có ký), nên app biết đèn đã sáng thật hay chưa. Muốn LED NHẬN tiếp tục báo relay: cắm một LED riêng (ví dụ GPIO27 + 330Ω) và đổi `LIGHT_PIN` trong firmware.
 
 ## Thông báo
 
@@ -117,7 +124,7 @@ Chuông trên thanh đầu app hiện số tin chưa đọc (đỏ nếu có c�
 
 **Quản trị → Lab mô phỏng → Chạy tất cả.** Mỗi kịch bản chạy trong một **nhà ảo riêng** (khóa bí mật mới, tài khoản ảo, database tạm, board cửa ảo nói đúng giao thức firmware), nên **không đụng** board, relay, còi hay dữ liệu thật. Bấm vào một kịch bản để xem từng bước, màn LCD ảo, relay, còi và kết quả ĐẠT/HỎNG.
 
-Có 18 kịch bản: mở cửa đúng/sai, khớp nhưng tin cậy thấp, tài khoản bị khóa, khách hết hạn, đột nhập, phát lại tin cũ, giả mạo chữ ký, lệnh mở quá hạn, thêm/xóa vân tay từ app (kể cả không đặt tay, ô đã có vân tay cũ, board mất mạng), firmware cũ, rò điện → khóa van + còi cửa, nhiễm bẩn → giữ mẫu, ưu tiên còi, phân quyền. Sửa code xong nên chạy lab để chắc không làm hỏng gì. Code: `lock/lab.py`.
+Có 27 kịch bản, trong đó: mở cửa đúng/sai, khớp nhưng tin cậy thấp, tài khoản bị khóa, khách hết hạn, đột nhập, phát lại tin cũ, giả mạo chữ ký, lệnh mở quá hạn, thêm/xóa vân tay từ app (kể cả không đặt tay, ô đã có vân tay cũ, board mất mạng), firmware cũ, rò điện → khóa van + còi cửa, nhiễm bẩn → giữ mẫu, ưu tiên còi, phân quyền, đèn phòng (từ xa, hẹn giờ, tự sáng khi mở cửa tối, nháy khi báo động), chế độ im lặng, tắt còi bằng vân tay, 3 mẫu mỗi ngón. Sửa code xong nên chạy lab để chắc không làm hỏng gì. Code: `lock/lab.py`.
 
 ## Bảo mật
 
