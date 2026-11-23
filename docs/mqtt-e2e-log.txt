@@ -1,0 +1,18 @@
+Kiem thu dau-cuoi qua broker - Nha An Toan (tools/mqtt_e2e.py)
+2026-11-23 12:05:48
+Hub thu nghiem + broker Mosquitto thu nghiem (cung cau hinh broker/mosquitto.conf), board cua ao noi MQTT nhu ESP32
+
+ĐẠT  Board ao hoi hub qua MQTT, tra loi da ky  [none]
+ĐẠT  App dang nhap -> nhan tai khoan MQTT rieng  [ws://<hub>:9001]
+ĐẠT  App nhan trang thai retain (door, siren, light, water)  [door,history,hub,light,siren,summary,water]
+ĐẠT  App gui lenh mo cua, hub chap nhan  [{'ok': True, 'result': {'cmd': 1}, 'id': '66d07798'}]
+ĐẠT  Hub danh thuc board ngay (kick)  [60 ms]
+ĐẠT  Board nhan lenh mo cua co chu ky dung + bao da mo  [lenh #1, 201 ms tu luc bam]
+ĐẠT  App thay cua dang mo (trang thai cap nhat qua broker)
+ĐẠT  App bat den 40%
+ĐẠT  Board nhan lenh den da ky
+ĐẠT  Hub tu choi gia tri sai (do sang 500)  [Độ sáng 0–100]
+ĐẠT  Hub tu choi lenh la
+ĐẠT  Board bao van tay sai qua MQTT  [denied]
+ĐẠT  Tin quet gia mao/sai chu ky bi tu choi  [(401, 'bad')]
+KET QUA: 13/13 DAT

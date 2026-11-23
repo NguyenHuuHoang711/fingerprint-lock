@@ -18,7 +18,8 @@ import time
 from typing import Any, Dict
 from urllib.parse import parse_qs
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 
 import config
@@ -38,7 +39,7 @@ _blocked: Dict[str, float] = {}
 
 DEVICE_PATHS = {"/scan", "/poll", "/ack", "/job"}
 LAN_ONLY = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
-PUBLIC_API = {"/api/auth/state", "/api/auth/login", "/api/auth/setup"}
+PUBLIC_API = {"/api/auth/state", "/api/auth/login", "/api/auth/setup", "/api/app/login"}
 SELF_POST = {"/api/auth/logout", "/api/auth/password", "/api/auth/sessions/revoke", "/api/notifications/read"}
 GUEST_GET = {"/api/lock/status", "/api/auth/me", "/api/auth/sessions"}
 CONTROL_POST = {"/api/lock/open", "/api/actuators/valve", "/api/actuators/alarm",
@@ -213,6 +214,8 @@ async def dev_scan(request: Request):
 @router.get("/poll", include_in_schema=False)
 async def dev_poll(request: Request):
     code, text = svc.handle_poll(dict(request.query_params))
+    if code == 200:
+        svc.transport = "http"
     return PlainTextResponse(text, code)
 
 
@@ -368,29 +371,39 @@ async def history(n: int = 200):
 
 
 # ---------------- coi dung chung ----------------
-@router.post("/api/siren/mute")
-async def siren_mute(request: Request):
+def do_siren_mute(w: str, uid=None):
     re_ = services.get("rule_engine")
     water = bool(re_ and re_.state.alarm_active and not re_.state.alarm_muted)
     if water:
         re_.set_alarm_mute(True)
     intr = svc.silence_intrusion()
-    svc.log(f"Tắt còi báo động ({who(request)})" if (water or intr) else f"Bấm tắt còi khi còi đang im ({who(request)})")
+    svc.log(f"Tắt còi báo động ({w})" if (water or intr) else f"Bấm tắt còi khi còi đang im ({w})", uid=uid)
+
+
+@router.post("/api/siren/mute")
+async def siren_mute(request: Request):
+    do_siren_mute(who(request), request.state.user["id"])
     return PlainTextResponse("ok")
 
 
 @router.post("/api/siren/quiet")
 async def siren_quiet(request: Request):
-    d = await body_json(request)
     try:
-        m = int(d.get("minutes", 0))
+        return do_quiet((await body_json(request)).get("minutes", 0), who(request), request.state.user["id"])
+    except ValueError as e:
+        return err(e)
+
+
+def do_quiet(minutes, w, uid):
+    try:
+        m = int(minutes)
     except (TypeError, ValueError):
-        return err("Số phút không hợp lệ")
+        raise ValueError("Số phút không hợp lệ")
     if m not in (0, -1) and not 1 <= m <= 24 * 60:
-        return err("Chọn từ 1 phút tới 24 giờ")
+        raise ValueError("Chọn từ 1 phút tới 24 giờ")
     if m != 0:
         svc.silence_all()                       # im lang = cung tat luon coi dang keu
-    svc.set_quiet(m, who(request), request.state.user["id"])
+    svc.set_quiet(m, w, uid)
     return svc.siren_status()
 
 
@@ -401,7 +414,13 @@ async def lights():
 
 @router.post("/api/lights/set")
 async def lights_set(request: Request):
-    d = await body_json(request)
+    try:
+        return do_light(await body_json(request), who(request), request.state.user["id"])
+    except ValueError as e:
+        return err(e)
+
+
+def do_light(d, w, uid):
     kw = {}
     try:
         if "on" in d:
@@ -416,10 +435,12 @@ async def lights_set(request: Request):
             if k in d:
                 kw[k] = bool(d[k])
     except (TypeError, ValueError):
-        return err("Giá trị không hợp lệ")
+        raise ValueError("Giá trị không hợp lệ")
     if not kw:
-        return err("Không có gì để đổi")
-    svc.set_light(who=who(request), uid=request.state.user["id"], **kw)
+        raise ValueError("Không có gì để đổi")
+    if "level" in kw and not 0 <= kw["level"] <= 100:
+        raise ValueError("Độ sáng 0–100")
+    svc.set_light(who=w, uid=uid, **kw)
     return svc.light_status()
 
 
@@ -601,6 +622,7 @@ async def admin_devices():
         "hub": {"uptime": time.time() - svc.started, "port": config.SERVER_PORT, "python": platform.python_version(),
                 "open_via_tunnel": svc.open_via_tunnel, "admin_via_tunnel": svc.admin_via_tunnel,
                 "mqtt_bind": config.MQTT_BIND},
+        "broker": services["hub_link"].info() if services.get("hub_link") else {"connected": False, "mode": "embedded"},
     }
 
 
@@ -698,3 +720,130 @@ async def water_watch_loop():
             re_.set_alarm_mute(False)
             svc.log("Còi nước tự bật lại vì nước đã bình thường", "info", "water")
         prev = cur
+
+
+# ---------------- app di dong (React Native) qua broker MQTT ----------------
+APP_ACTIONS = {            # hanh dong -> vai tro toi thieu
+    "door.open": "guest", "siren.mute": "member", "siren.quiet": "member", "siren.test": "member",
+    "light.set": "member", "water.valve": "member", "water.mute": "member", "ping": "guest",
+}
+
+
+def app_action(username: str, action: str, args: dict) -> dict:
+    """Yeu cau tu app qua MQTT (nat/app/<ten>/req). Kiem tra lai tai khoan + vai tro moi lan."""
+    u = acc.by_username(username)
+    if not u or not Accounts._active(u):
+        return {"ok": False, "error": "Tài khoản đã bị khóa hoặc hết hạn"}
+    need = APP_ACTIONS.get(action)
+    if need is None:
+        return {"ok": False, "error": "Không có lệnh này"}
+    if RANK[u["role"]] < RANK[need]:
+        return {"ok": False, "error": "Tài khoản của bạn không có quyền này"}
+    w, uid = f"{u['name']}, app điện thoại", u["id"]
+    try:
+        if action == "ping":
+            return {"ok": True, "result": {"ts": time.time()}}
+        if action == "door.open":
+            return {"ok": True, "result": {"cmd": svc.queue_open(w, uid=uid)}}
+        if action == "siren.mute":
+            do_siren_mute(w, uid)
+            return {"ok": True, "result": svc.siren_status()}
+        if action == "siren.quiet":
+            return {"ok": True, "result": do_quiet(args.get("minutes", 0), w, uid)}
+        if action == "siren.test":
+            svc.test_siren()
+            svc.log(f"Thử còi báo động ({w})", uid=uid)
+            return {"ok": True}
+        if action == "light.set":
+            return {"ok": True, "result": do_light(args, w, uid)}
+        re_ = services.get("rule_engine")
+        if not re_:
+            return {"ok": False, "error": "Module nước chưa chạy"}
+        if action == "water.valve":
+            a = args.get("action")
+            if a not in ("OPEN", "CLOSE"):
+                raise ValueError("action phải là OPEN hoặc CLOSE")
+            mode = "MANUAL" if args.get("mode") == "MANUAL" else "AUTO"
+            re_.set_valve(a, mode=mode, source="APP_MQTT")
+            svc.log(("Mở" if a == "OPEN" else "Đóng") + f" van nước ({w}" + (", thủ công)" if mode == "MANUAL" else ", về tự động)"),
+                    "info", "water", uid=uid)
+            return {"ok": True}
+        if action == "water.mute":
+            m = bool(args.get("muted", True))
+            re_.set_alarm_mute(m)
+            svc.log(("Tắt tiếng" if m else "Bật lại") + f" còi báo nước ({w})", "info", "water", uid=uid)
+            return {"ok": True}
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": False, "error": "Không có lệnh này"}
+
+
+@router.post("/api/app/login")
+async def app_login(request: Request):
+    """App dien thoai: dang nhap 1 lan -> nhan tai khoan MQTT rieng (chi dung duoc topic cua minh)."""
+    macc, link = services.get("mqtt_accounts"), services.get("hub_link")
+    if not macc or not link:
+        return err("Hub chưa chạy broker Mosquitto (xem broker/start.sh)", 503)
+    blocked = _blocked_resp(request)
+    if blocked:
+        return blocked
+    d = await body_json(request)
+    u = acc.authenticate(d.get("username"), d.get("password"))
+    if not u:
+        _note_login_fail(request, "đăng nhập app")
+        return err("Sai tên đăng nhập hoặc mật khẩu (hoặc tài khoản đã bị khóa / hết hạn)", 401)
+    _fails.pop(client_ip(request), None)
+    pw = macc.app_password(u["username"], rotate=bool(d.get("rotate")))
+    await run_in_threadpool(link.sync_accounts)
+    host = request.url.hostname or "127.0.0.1"
+    tun = request.state.tunnel
+    svc.log(f"{u['name']} đăng nhập app điện thoại" + (" (từ xa)" if tun else ""), uid=u["id"])
+    return {
+        "user": Accounts.public(u),
+        "mqtt": {
+            "url": (f"wss://{host}/mqtt" if tun else f"ws://{host}:{config.MQTT_WS_PORT}"),
+            "proxy_url": f"{'wss' if tun else 'ws'}://{request.url.netloc}/mqtt",
+            "username": "app." + u["username"], "password": pw,
+            "client_id": f"app-{u['username']}-",
+            "topics": {"state": "nat/state/#", "events": "nat/events",
+                       "req": f"nat/app/{u['username']}/req", "res": f"nat/app/{u['username']}/res"},
+        },
+        "actions": sorted(a for a, r in APP_ACTIONS.items() if RANK[u["role"]] >= RANK[r]),
+    }
+
+
+@router.websocket("/mqtt")
+async def mqtt_ws_proxy(ws: WebSocket):
+    """Chuyen tiep MQTT-qua-WebSocket toi Mosquitto (cong 9001) de app/Wokwi dung duoc qua tunnel https.
+    Broker van tu kiem tra mat khau + ACL; hub chi chuyen byte."""
+    import asyncio
+    import websockets
+    if not services.get("hub_link"):
+        await ws.close(code=1013)
+        return
+    await ws.accept(subprotocol="mqtt")
+    try:
+        async with websockets.connect(f"ws://127.0.0.1:{config.MQTT_WS_PORT}", subprotocols=["mqtt"],
+                                      max_size=1 << 16, open_timeout=5) as up:
+            async def a2b():
+                while True:
+                    m = await ws.receive()
+                    if m["type"] == "websocket.disconnect":
+                        return
+                    data = m.get("bytes") if m.get("bytes") is not None else (m.get("text") or "").encode()
+                    await up.send(data)
+
+            async def b2a():
+                async for m in up:
+                    await ws.send_bytes(m if isinstance(m, bytes) else m.encode())
+            tasks = [asyncio.create_task(a2b()), asyncio.create_task(b2a())]
+            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for x in pending:
+                x.cancel()
+    except (OSError, WebSocketDisconnect, Exception):           # noqa: BLE001
+        pass
+    finally:
+        try:
+            await ws.close()
+        except Exception:                                       # noqa: BLE001
+            pass

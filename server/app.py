@@ -17,6 +17,8 @@ from core.models import TelemetryPacket, AnomalyEvaluation
 from simulator.water_simulator import WaterSimulator
 from mqtt_broker.embedded_broker import EmbeddedMQTTBroker
 from mqtt_broker.client import MQTTBridge
+from lock.mqtt_accounts import MqttAccounts
+from lock.mqtt_link import HubLink
 from server.routes.api import router as api_router, init_services
 from server.routes.ws import hub
 from server.routes import hub as nat
@@ -104,13 +106,22 @@ async def lifespan(app: FastAPI):
     app_state["detector"] = detector
     app_state["rule_engine"] = rule_engine
 
-    # 3. Embedded MQTT Broker (allows real ESP32 on port 1883)
-    broker = EmbeddedMQTTBroker(host=config.MQTT_BIND, port=config.MQTT_PORT)
-    await broker.start()
+    # 3. Broker MQTT: Mosquitto (co mat khau + ACL, chay rieng bang broker/start.sh) hoac broker Python nhung san
+    use_mosq = config.MQTT_MODE == "mosquitto" or (config.MQTT_MODE == "auto" and MqttAccounts.exists(config.DATA_DIR))
+    broker, macc, hub_pw = None, None, None
+    if use_mosq:
+        macc = MqttAccounts(config.DATA_DIR)
+        hub_pw = macc.device_password("hub")
+        app_state["mqtt_accounts"] = macc
+        logger.info("Dung broker Mosquitto tai %s:%d", config.MQTT_HOST, config.MQTT_PORT)
+    else:
+        broker = EmbeddedMQTTBroker(host=config.MQTT_BIND, port=config.MQTT_PORT)
+        await broker.start()
     app_state["broker"] = broker
 
     # 4. MQTT Bridge client
-    mqtt_bridge = MQTTBridge(broker_host=config.MQTT_HOST, broker_port=config.MQTT_PORT)
+    mqtt_bridge = MQTTBridge(broker_host=config.MQTT_HOST, broker_port=config.MQTT_PORT,
+                             username="hub" if use_mosq else None, password=hub_pw)
     await mqtt_bridge.start()
     app_state["mqtt_bridge"] = mqtt_bridge
 
@@ -131,6 +142,13 @@ async def lifespan(app: FastAPI):
         return False
     lock_svc.water_mute = _water_mute
     nat.init_hub(app_state, lock_svc, accounts)
+    link_task = None
+    if use_mosq:
+        link = HubLink(lock_svc, accounts, macc, nat.app_action, nat.water_summary, config.MQTT_HOST, config.MQTT_PORT)
+        await asyncio.get_running_loop().run_in_executor(None, link.sync_accounts)
+        link.start(asyncio.get_running_loop())
+        app_state["hub_link"] = link
+        link_task = asyncio.create_task(link.run())
 
     # 6. Subscribe anomaly detection pipeline to telemetry events
     bus.subscribe("telemetry_raw", on_telemetry_raw)
@@ -143,6 +161,9 @@ async def lifespan(app: FastAPI):
     yield
 
     watcher.cancel()
+    if link_task:
+        link_task.cancel()
+        app_state["hub_link"].stop()
 
     logger.info("Dung Nha An Toan...")
     await simulator.stop()

@@ -66,6 +66,7 @@ class LockService:
         self.last_poll = self.last_scan = self.last_open = 0.0
         self.siren_hw_seen = 0.0
         self.fw = ""
+        self.transport = None         # "http" hoac "mqtt": duong board cua vua dung
         self.fail_times = []
         self.intrusion_until = 0.0
         self.test_until = 0.0
@@ -316,7 +317,7 @@ class LockService:
                 "protocol": "v2" if now - self.siren_hw_seen < 15 else ("v1" if self.last_poll else None),
                 "firmware": self.fw or None, "siren": now - self.siren_hw_seen < 15,
                 "jobs": now - self.siren_hw_seen < 15 and bool(self.fw), "counter": self.last_ctr,
-                "light": self.fw_has("light"), "quiet": self.fw_has("quiet")}
+                "light": self.fw_has("light"), "quiet": self.fw_has("quiet"), "transport": self.transport}
 
     # ---------- viec cho board: dang ky / xoa van tay ----------
     def _expire_job(self):
@@ -487,6 +488,15 @@ class LockService:
             self.log(f"Tắt còi bằng vân tay ({owner or 'ID %d' % fid})")
         self.queue_open(f"vân tay ID {fid}" + (f" · {owner}" if owner else "") + f" (tin cậy {conf})")
         return 200, "queued"
+
+    def downlink_digest(self):
+        """Tom tat moi thu board can biet; doi -> hub danh thuc board qua MQTT (nat/door/<id>/kick)."""
+        now = time.time()
+        with self.lock:
+            cmd = self.cmd["id"] if self.cmd and self.cmd["expires"] > now else 0
+            job = self.job["id"] if self.job and self.job["state"] == "queued" else 0
+            dq = len(self.delete_queue)
+        return (cmd, job, dq, self.alarm_code(), self.quiet_active(), self.light_out(), bool(self.light["alarm_flash"]))
 
     def handle_poll(self, q: dict):
         nonce, sig = q.get("nonce", ""), q.get("sig", "")

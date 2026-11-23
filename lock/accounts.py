@@ -93,6 +93,10 @@ class Accounts:
         with self._db() as c:
             return c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
 
+    def by_username(self, username):
+        with self._db() as c:
+            return c.execute("SELECT * FROM users WHERE username=?", ((username or "").strip().lower(),)).fetchone()
+
     def list_users(self):
         with self._db() as c:
             rows = c.execute("SELECT * FROM users ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'member' THEN 1 ELSE 2 END, name").fetchall()

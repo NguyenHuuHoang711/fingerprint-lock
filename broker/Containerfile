@@ -1,0 +1,9 @@
+# Anh broker cua Nha An Toan = Eclipse Mosquitto chinh thuc + cau hinh rieng.
+# Chay file thuc thi o /usr/local/sbin: Ubuntu co ho so AppArmor "mosquitto" gan theo duong dan /usr/sbin/mosquitto
+# (danh cho goi mosquitto cai tren may that). Ho so do chan ca tin hieu dung (SIGTERM/SIGHUP) tu podman,
+# khien container khong dung/nap lai duoc. Container van bi gioi han boi podman (rootless, namespace rieng).
+FROM docker.io/library/eclipse-mosquitto:2
+RUN mkdir -p /usr/local/sbin && cp /usr/sbin/mosquitto /usr/local/sbin/mosquitto
+COPY mosquitto.conf /etc/mosquitto/mosquitto.conf
+EXPOSE 1883 8883 9001
+CMD ["/usr/local/sbin/mosquitto", "-c", "/etc/mosquitto/mosquitto.conf"]

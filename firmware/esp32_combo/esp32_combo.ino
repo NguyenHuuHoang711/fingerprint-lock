@@ -5,8 +5,18 @@
 // Day (nhu ban 1 board): AS608 TX->16, RX->17, VCC->3V3 | LCD SDA 21, SCL 22 | Relay IN->26 | LED->330ohm->23 | Coi->19
 // Lenh Serial (115200): e<id> dang ky | d<id> xoa | c dem | x roi xx xoa toan bo
 
+// combo-3.0: noi chuyen voi hub QUA BROKER MQTT (Mosquitto), van giu chu ky HMAC theo nonce nhu ban HTTP.
+//   gui  nat/door/door-01/req/<poll|scan|ack|job>   nhan nat/door/door-01/res (hoi-dap, QoS 1)
+//   nhan nat/door/door-01/kick (hub bao co viec -> hoi ngay)  gui nat/door/door-01/status (retain + LWT "offline")
+// USE_MQTT 0 = quay ve HTTP cu (/scan /poll /ack /job).
+#define USE_MQTT 1
+
 #include <WiFi.h>
+#if USE_MQTT
+#include <ArduinoMqttClient.h>
+#else
 #include <HTTPClient.h>
+#endif
 #include <Preferences.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
@@ -26,11 +36,16 @@ const int LIGHT_PIN = LED_PIN;
 const bool BUZZER_ENABLED = false;   // false = tam tat coi cho tieng bip thuong (chi dung den LED)
 const bool ALARM_BUZZER = true;      // coi BAO DONG dung chung (nuoc / dot nhap / thu) van keu du tat bip thuong
 const unsigned long ALARM_STALE_MS = 5000;   // mat lien lac host qua lau -> tu tat coi
-const char* FW_VERSION = "combo-2.3";
+const char* FW_VERSION = "combo-3.0";
+const char* DEVICE_ID = "door-01";       // = ten dang nhap MQTT, ACL chi cho dung topic nat/door/door-01/...
+const int MQTT_PORT_NUM = 1883;
+#if USE_MQTT && !defined(MQTT_PASS)
+#error "Them #define MQTT_PASS vao secrets.h (mat khau door-01 trong data/mqtt/creds.json cua hub)"
+#endif
 
 const bool RELAY_ACTIVE_LOW = true;
 const unsigned long OPEN_TIME_MS = 3000;
-const unsigned long POLL_MS = 400;
+const unsigned long POLL_MS = USE_MQTT ? 1500 : 400;   // MQTT: hub "kick" khi co viec, hoi dinh ky chi de giu nhip
 const int CONFIDENCE_MIN = 50;   // AS608 da tu loc khop; nguong nay chi chan khop qua yeu
 const int MAX_FAILS = 3;
 
@@ -133,6 +148,98 @@ void show(const String& l1, const String& l2 = "", unsigned long holdMs = 0) {
 
 String baseUrl() { return String("http://") + HOST_IP + ":" + HOST_PORT; }
 
+// ================= DUONG TRUYEN: hoi-dap voi hub =================
+// rpc(kind, fields, rid, out, timeout) -> ma tra loi (200, 401, 409...) hoac <= 0 neu mat lien lac
+#if USE_MQTT
+WiFiClient net;
+MqttClient mqtt(net);
+String T_REQ, T_RES, T_KICK, T_STATUS;
+bool kickNow = false;
+String resRid, resBody;
+int resCode = 0;
+bool resReady = false;
+unsigned long mqttTry = 0;
+
+void onMqtt(int size) {
+  String topic = mqtt.messageTopic();
+  String body;
+  body.reserve(size + 1);
+  while (mqtt.available()) body += (char)mqtt.read();
+  if (topic == T_KICK) { kickNow = true; return; }
+  if (topic != T_RES) return;
+  int nl = body.indexOf('\n');
+  String head = nl >= 0 ? body.substring(0, nl) : body;
+  int sp = head.indexOf(' ');
+  if (sp < 0) return;
+  resRid = head.substring(0, sp);
+  resCode = head.substring(sp + 1).toInt();
+  resBody = nl >= 0 ? body.substring(nl + 1) : "";
+  resReady = true;
+}
+
+// Noi (lai) broker: mat khau rieng, LWT "offline" giu lai, dang ky res (QoS 1) + kick
+bool mqttEnsure() {
+  if (mqtt.connected()) return true;
+  if (WiFi.status() != WL_CONNECTED || millis() - mqttTry < 3000) return false;
+  mqttTry = millis();
+  mqtt.setId(DEVICE_ID);
+  mqtt.setUsernamePassword(DEVICE_ID, MQTT_PASS);
+  mqtt.setKeepAliveInterval(15 * 1000L);
+  mqtt.setConnectionTimeout(4000);
+  mqtt.setTxPayloadSize(640);
+  mqtt.beginWill(T_STATUS, true, 1);
+  mqtt.print("offline");
+  mqtt.endWill();
+  if (!mqtt.connect(HOST_IP, MQTT_PORT_NUM)) {
+    Serial.printf("MQTT: khong noi duoc broker (loi %d)\n", mqtt.connectError());
+    return false;
+  }
+  mqtt.onMessage(onMqtt);
+  mqtt.subscribe(T_RES, 1);
+  mqtt.subscribe(T_KICK, 0);
+  mqtt.beginMessage(T_STATUS, true, 1);
+  mqtt.print(String("online ") + FW_VERSION);
+  mqtt.endMessage();
+  Serial.println("MQTT: da noi broker");
+  kickNow = true;
+  return true;
+}
+
+int rpc(const char* kind, const String& fields, const String& rid, String& out, unsigned long timeoutMs) {
+  if (!mqttEnsure()) return -1;
+  resReady = false;
+  if (!mqtt.beginMessage(T_REQ + kind, false, 1)) return -1;
+  mqtt.print("rid=" + rid + "&" + fields);
+  if (!mqtt.endMessage()) return -1;
+  unsigned long t0 = millis();
+  while (millis() - t0 < timeoutMs) {
+    mqtt.poll();
+    if (!mqtt.connected()) return -1;
+    if (resReady && resRid == rid) { resReady = false; out = resBody; return resCode; }
+    delay(2);
+  }
+  return -2;   // het gio
+}
+#else
+int rpc(const char* kind, const String& fields, const String& rid, String& out, unsigned long timeoutMs) {
+  HTTPClient http;
+  http.setConnectTimeout(2500);
+  http.setTimeout(timeoutMs);
+  int code;
+  if (String(kind) == "poll") {
+    http.begin(baseUrl() + "/poll?" + fields);
+    code = http.GET();
+  } else {
+    http.begin(baseUrl() + "/" + kind);
+    http.addHeader("Content-Type", "application/x-www-form-urlencoded");
+    code = http.POST(fields);
+  }
+  out = http.getString();
+  http.end();
+  return code;
+}
+#endif
+
 // ================= VAI A: DOC VAN TAY =================
 // tra ve "queued", "denied", hoac "error:<ly do>"
 String sendScan(bool ok, int id, int conf, bool canRetry = true) {
@@ -144,14 +251,8 @@ String sendScan(bool ok, int id, int conf, bool canRetry = true) {
   String body = "ok=" + String(ok ? "1" : "0") + "&id=" + String(id) + "&conf=" + String(conf) +
                 "&ctr=" + String(ctr) + "&sig=" + hmacHex(READER_KEY, msg);
 
-  HTTPClient http;
-  http.setConnectTimeout(2500);
-  http.setTimeout(3000);
-  http.begin(baseUrl() + "/scan");
-  http.addHeader("Content-Type", "application/x-www-form-urlencoded");
-  int code = http.POST(body);
-  String resp = http.getString();
-  http.end();
+  String resp;
+  int code = rpc("scan", body, "s" + String(ctr), resp, 3000);
   if (code <= 0) return "error:host";
   // Host bao bo dem cua no (409 "replay <so>"): nhay len theo roi gui lai 1 lan, khong bat nguoi dung quet lai
   if (code == 409 && canRetry && resp.startsWith("replay ")) {
@@ -173,14 +274,8 @@ void reportJob(long jid, const String& step, bool canRetry = true) {
   prefs.putUInt("ctr", ctr);
   String body = "job=" + String(jid) + "&step=" + step + "&ctr=" + String(ctr) +
                 "&sig=" + hmacHex(READER_KEY, "job|" + String(jid) + "|" + step + "|" + String(ctr));
-  HTTPClient http;
-  http.setConnectTimeout(2500);
-  http.setTimeout(3000);
-  http.begin(baseUrl() + "/job");
-  http.addHeader("Content-Type", "application/x-www-form-urlencoded");
-  int code = http.POST(body);
-  String resp = http.getString();
-  http.end();
+  String resp;
+  int code = rpc("job", body, "j" + String(ctr), resp, 3000);
   if (code == 409 && canRetry && resp.startsWith("replay ")) {
     long n = resp.substring(7).toInt();
     if (n >= 0 && n < (long)ctr + 100000L) { prefs.putUInt("ctr", (uint32_t)n); reportJob(jid, step, false); }
@@ -239,14 +334,9 @@ void checkFinger() {
 
 // ================= VAI B: KHOA =================
 void ack(long id, const String& nonce) {
-  HTTPClient http;
-  http.setConnectTimeout(2000);
-  http.setTimeout(2000);
-  http.begin(baseUrl() + "/ack");
-  http.addHeader("Content-Type", "application/x-www-form-urlencoded");
   String body = "cmd=" + String(id) + "&nonce=" + nonce + "&sig=" + hmacHex(LOCK_KEY, "ack|" + nonce + "|" + String(id));
-  http.POST(body);
-  http.end();
+  String resp;
+  rpc("ack", body, "a" + nonce, resp, 2000);
 }
 
 void openDoor(long id, const String& nonce) {
@@ -294,16 +384,11 @@ void pollHost() {
   String nonce = String(esp_random(), HEX) + String(esp_random(), HEX);
   // v=2: xin them dong "alarm" (hub cu khong gui dong nay -> van chay binh thuong)
   // lt = do sang den dang bat that, ky rieng de hub tin duoc
-  String url = baseUrl() + "/poll?v=2&fw=" + FW_VERSION + "&nonce=" + nonce + "&sig=" + hmacHex(LOCK_KEY, "poll|" + nonce) +
+  String q = String("v=2&fw=") + FW_VERSION + "&nonce=" + nonce + "&sig=" + hmacHex(LOCK_KEY, "poll|" + nonce) +
                "&lt=" + String(lightLevel) + "&ls=" + hmacHex(LOCK_KEY, "lt|" + nonce + "|" + String(lightLevel));
 
-  HTTPClient http;
-  http.setConnectTimeout(1500);
-  http.setTimeout(1500);
-  http.begin(url);
-  int code = http.GET();
-  String resp = http.getString();
-  http.end();
+  String resp;
+  int code = rpc("poll", q, nonce, resp, 1500);
   if (code != 200) return;
   lastHostOk = millis();
   resp.trim();
@@ -522,6 +607,12 @@ void setup() {
     Serial.println("Kiem tra day TX/RX va nguon 3V3");
   }
 
+#if USE_MQTT
+  T_REQ = String("nat/door/") + DEVICE_ID + "/req/";
+  T_RES = String("nat/door/") + DEVICE_ID + "/res";
+  T_KICK = String("nat/door/") + DEVICE_ID + "/kick";
+  T_STATUS = String("nat/door/") + DEVICE_ID + "/status";
+#endif
   show("Dang ket noi", "WiFi...");
   WiFi.mode(WIFI_STA);
   WiFi.setHostname("khoa-combo");
@@ -551,6 +642,10 @@ void loop() {
     lastWifi = millis();
     WiFi.reconnect();
   }
+#if USE_MQTT
+  mqttEnsure();
+  mqtt.poll();
+#endif
 
   // dong trang thai cho (khong de len thong bao dang giu)
   sirenTick();
@@ -561,6 +656,9 @@ void loop() {
     else if (alarmCode == 2) show("CANH BAO", "DOT NHAP!");
     else if (alarmCode == 3) show("Thu coi bao dong", "");
     else if (WiFi.status() != WL_CONNECTED) show("Mat WiFi", "Dang ket noi...");
+#if USE_MQTT
+    else if (!mqtt.connected()) show("Mat ket noi", "broker MQTT");
+#endif
     else if (millis() - lastHostOk > 5000) show("Mat ket noi host", HOST_IP);
     else if (!sensorOk) show("Khong thay van tay", "Cho lenh tu web");
     else show("San sang", "Dat ngon tay...");
@@ -576,7 +674,15 @@ void loop() {
     checkFinger();
   }
 
-  if (!doorOpen && millis() - lastPoll >= POLL_MS) {
+#if USE_MQTT
+  bool due = kickNow || millis() - lastPoll >= POLL_MS;
+#else
+  bool due = millis() - lastPoll >= POLL_MS;
+#endif
+  if (!doorOpen && due) {
+#if USE_MQTT
+    kickNow = false;
+#endif
     lastPoll = millis();
     pollHost();
   }

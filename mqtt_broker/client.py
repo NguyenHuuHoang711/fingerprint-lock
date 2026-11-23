@@ -20,7 +20,9 @@ class MQTTBridge:
         self,
         broker_host: str = config.MQTT_HOST,
         broker_port: int = config.MQTT_PORT,
-        client_id: str = config.MQTT_CLIENT_ID_BACKEND
+        client_id: str = config.MQTT_CLIENT_ID_BACKEND,
+        username: Optional[str] = None,
+        password: Optional[str] = None,
     ):
         self.host = broker_host
         self.port = broker_port
@@ -29,6 +31,8 @@ class MQTTBridge:
             mqtt.CallbackAPIVersion.VERSION2,
             client_id=self.client_id
         )
+        if username:
+            self.client.username_pw_set(username, password)
         self.is_connected = False
         self._loop_task: Optional[asyncio.Task] = None
 

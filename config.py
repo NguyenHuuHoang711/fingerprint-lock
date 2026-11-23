@@ -20,6 +20,10 @@ MQTT_BIND = os.getenv("SWG_MQTT_BIND", "127.0.0.1")   # 0.0.0.0 khi co ESP32 nuo
 MQTT_HOST = os.getenv("SWG_MQTT_HOST", "127.0.0.1")
 MQTT_PORT = int(os.getenv("SWG_MQTT_PORT", "1883"))
 MQTT_KEEPALIVE = 60
+MQTT_WS_PORT = int(os.getenv("NAT_MQTT_WS_PORT", "9001"))
+# Broker: "mosquitto" (container rieng, co mat khau + ACL, xem broker/) hoac "embedded" (broker Python cu, khong mat khau).
+# auto = co data/mqtt/creds.json (tao boi broker/start.sh) thi dung Mosquitto.
+MQTT_MODE = os.getenv("NAT_MQTT_MODE", "auto")
 MQTT_CLIENT_ID_BACKEND = "water_backend_core"
 MQTT_CLIENT_ID_SIMULATOR = "water_simulator_engine"
 
